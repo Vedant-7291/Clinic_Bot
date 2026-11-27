@@ -13,14 +13,10 @@ import {
   Stethoscope,
   Menu,
   X,
-  LogOut,
-  UserCog,
 } from 'lucide-react';
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import type { UserRole } from '@/models/User';
 
-const doctorNavItems = [
+const navItems = [
   { icon: BarChart3, label: 'Statistics', href: '/' },
   { icon: Users, label: 'Employees', href: '/employees' },
   { icon: UserPlus, label: 'Patients', href: '/patients' },
@@ -28,30 +24,12 @@ const doctorNavItems = [
   { icon: FileText, label: 'Reports', href: '/reports' },
   { icon: IndianRupee, label: 'Price', href: '/price' },
   { icon: FileText, label: 'Inventory', href: '/inventory' },
-  { icon: UserCog, label: 'Receptionists', href: '/receptionists' },
+  { icon: CalendarDays, label: 'Front Desk', href: '/receptionist' },
 ];
 
-const receptionistNavItems = [
-  { icon: CalendarDays, label: 'Dashboard', href: '/receptionist' },
-  { icon: UserPlus, label: 'Patients', href: '/patients' },
-  { icon: CalendarCheck, label: 'Scheduled Visits', href: '/visits' },
-];
-
-export default function Sidebar({
-  user,
-}: {
-  user: { username: string; displayName: string; role: UserRole };
-}) {
+export default function Sidebar() {
   const pathname = usePathname();
-  const router = useRouter();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const navItems = user.role === 'doctor' ? doctorNavItems : receptionistNavItems;
-
-  async function handleLogout() {
-    await fetch('/api/auth/logout', { method: 'POST' });
-    router.replace('/login');
-    router.refresh();
-  }
 
   return (
     <>
@@ -121,25 +99,7 @@ export default function Sidebar({
 
         {/* Footer */}
         <div className="p-4 border-t border-[#1A3A5C]">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 bg-[#1A3A5C] rounded-full flex items-center justify-center">
-              <span className="text-xs font-bold">
-                {user.displayName.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()}
-              </span>
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium truncate">{user.displayName}</p>
-              <p className="text-xs text-[#94A3B8] truncate capitalize">{user.role} · {user.username}</p>
-            </div>
-            <button
-              onClick={handleLogout}
-              title="Sign out"
-              aria-label="Sign out"
-              className="rounded-lg p-2 text-[#94A3B8] transition-colors hover:bg-[#1A3A5C] hover:text-white"
-            >
-              <LogOut size={18} />
-            </button>
-          </div>
+          <p className="text-xs text-[#94A3B8]">Public demo · no sign-in</p>
         </div>
       </div>
     </>

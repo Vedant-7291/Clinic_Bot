@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
-import { requireApiUser } from '@/lib/auth';
 import Appointment from '../../../../models/Appointments';
 
 // PATCH /api/appointments/:id — used by the dashboard to mark an
@@ -10,8 +9,6 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireApiUser();
-    if (auth instanceof NextResponse) return auth;
     const { id } = await params;
     await connectDB();
     const body = await req.json();
@@ -49,8 +46,6 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireApiUser();
-    if (auth instanceof NextResponse) return auth;
     await connectDB();
     const { id } = await params;
     await Appointment.findByIdAndDelete(id);

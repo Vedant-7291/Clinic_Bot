@@ -3,7 +3,6 @@ import { connectDB } from '@/lib/mongodb';
 import Appointment from '../../../models/Appointments';
 import ReportLog from '@/models/ReportLog';
 import { REPORT_DEFINITIONS, buildReportCsv, formatBytes } from '@/lib/reports';
-import { requireApiUser } from '@/lib/auth';
 
 // Returns the report catalog with fields computed live from real data:
 // - size: actual byte size of the CSV as of right now
@@ -13,8 +12,6 @@ import { requireApiUser } from '@/lib/auth';
 //   (null / "Not generated yet" if nobody has downloaded it)
 export async function GET() {
   try {
-    const auth = await requireApiUser(['doctor']);
-    if (auth instanceof NextResponse) return auth;
     await connectDB();
 
     const appointments = await Appointment.find({}).lean();
