@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '../../../lib/mongodb';
 import Appointment from '../../../models/Appointments';
+import { requireApiUser } from '@/lib/auth';
 
 // GET /api/appointments — list every appointment, newest first.
 // Supports optional ?status=Confirmed|Completed|Cancelled and
 // ?department=Cardiology query filters used by the dashboard.
 export async function GET(req: NextRequest) {
   try {
+    const auth = await requireApiUser();
+    if (auth instanceof NextResponse) return auth;
     await connectDB();
 
     const { searchParams } = new URL(req.url);
@@ -35,6 +38,8 @@ export async function GET(req: NextRequest) {
 // directly from the dashboard (not just via WhatsApp).
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireApiUser();
+    if (auth instanceof NextResponse) return auth;
     await connectDB();
     const body = await req.json();
 
