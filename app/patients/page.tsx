@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import {
   Filter,
   CheckCircle,
@@ -8,8 +8,12 @@ import {
   User,
   Search,
   Loader2,
+  Plus,
+  X,
+  Trash2,
+  AlertTriangle,
 } from 'lucide-react';
-import { SERVICE_CATALOG } from '@/lib/departments';
+import { DEPARTMENTS, SERVICE_CATALOG, getServiceByDepartment } from '@/lib/departments';
 
 // ============================================
 // Services still mirror the department list the WhatsApp bot offers.
@@ -20,11 +24,26 @@ import { SERVICE_CATALOG } from '@/lib/departments';
 interface Appointment {
   _id: string;
   patientName: string;
+  phoneNumber: string;
+  patientType: 'New Patient' | 'Returning Patient';
   department: string;
   preferredDate: string;
   preferredTime: string;
+  symptoms: string;
+  hasInsurance: 'Yes' | 'No';
   status: 'Confirmed' | 'Completed' | 'Cancelled';
   price: number;
+}
+
+interface PatientFormData {
+  patientName: string;
+  phoneNumber: string;
+  patientType: 'New Patient' | 'Returning Patient';
+  department: string;
+  preferredDate: string;
+  preferredTime: string;
+  symptoms: string;
+  hasInsurance: 'Yes' | 'No';
 }
 
 interface Patient {
@@ -39,6 +58,25 @@ interface Patient {
 }
 
 const categories = ['All', ...SERVICE_CATALOG.map((s) => s.category)];
+const timeSlots = [
+  'Morning (9 AM - 12 PM)',
+  'Afternoon (12 PM - 4 PM)',
+  'Evening (4 PM - 7 PM)',
+];
+
+function emptyPatientForm(): PatientFormData {
+  const today = new Date();
+  return {
+    patientName: '',
+    phoneNumber: '',
+    patientType: 'New Patient',
+    department: DEPARTMENTS[0].label,
+    preferredDate: `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`,
+    preferredTime: timeSlots[0],
+    symptoms: '',
+    hasInsurance: 'No',
+  };
+}
 
 function toPatient(a: Appointment): Patient {
   const service = SERVICE_CATALOG.find((s) => s.category === a.department);
@@ -64,6 +102,13 @@ export default function PricePage() {
   const [statusFilter, setStatusFilter] = useState<'all' | 'attended' | 'pending'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilterDropdown, setShowFilterDropdown] = useState(false);
+  const [showAddPatient, setShowAddPatient] = useState(false);
+  const [formData, setFormData] = useState<PatientFormData>(emptyPatientForm);
+  const [formError, setFormError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [deletingPatientId, setDeletingPatientId] = useState<string | null>(null);
+  const [patientToDelete, setPatientToDelete] = useState<Patient | null>(null);
+  const [deleteError, setDeleteError] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -88,6 +133,60 @@ export default function PricePage() {
       cancelled = true;
     };
   }, []);
+
+  async function handleAddPatient(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormError('');
+    setIsSaving(true);
+
+    try {
+      const response = await fetch('/api/appointments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...formData,
+          price: getServiceByDepartment(formData.department)?.price ?? 0,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error ?? 'Could not add patient. Please try again.');
+      }
+
+      const appointment = result as Appointment;
+      setPatients((current) => [toPatient(appointment), ...current]);
+      setShowAddPatient(false);
+      setFormData(emptyPatientForm());
+    } catch (err) {
+      console.error('Failed to add patient:', err);
+      setFormError(err instanceof Error ? err.message : 'Could not add patient. Please try again.');
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function confirmDeletePatient() {
+    if (!patientToDelete) return;
+
+    const patient = patientToDelete;
+    setDeleteError('');
+    setDeletingPatientId(patient.id);
+    try {
+      const response = await fetch(`/api/appointments/${encodeURIComponent(patient.id)}`, {
+        method: 'DELETE',
+      });
+      if (!response.ok) {
+        throw new Error('Could not delete this patient. Please try again.');
+      }
+      setPatients((current) => current.filter((entry) => entry.id !== patient.id));
+      setPatientToDelete(null);
+    } catch (err) {
+      console.error('Failed to delete patient:', err);
+      setDeleteError(err instanceof Error ? err.message : 'Could not delete this patient. Please try again.');
+    } finally {
+      setDeletingPatientId(null);
+    }
+  }
 
   const filteredPatients = patients.filter((patient) => {
     const matchesStatus = statusFilter === 'all' || patient.status === statusFilter;
@@ -123,15 +222,269 @@ export default function PricePage() {
 
   return (
     <div className="p-6 lg:p-8 max-w-7xl mx-auto">
-      <div className="mb-6">
-        <h1 className="text-2xl lg:text-3xl font-bold text-[#0A1628]">Patient Management</h1>
-        <p className="text-gray-500 text-sm mt-1">
-          Track and manage patient appointments by department
-        </p>
+      <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl lg:text-3xl font-bold text-[#0A1628]">Patient Management</h1>
+          <p className="text-gray-500 text-sm mt-1">
+            Track and manage patient appointments by department
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setFormError('');
+            setShowAddPatient(true);
+          }}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#0A1628] text-white rounded-lg hover:bg-[#1A3A5C] transition-colors"
+        >
+          <Plus className="w-4 h-4" />
+          Add Patient
+        </button>
       </div>
 
       {error && (
         <div className="mb-4 p-3 rounded-lg bg-red-50 text-red-700 text-sm">{error}</div>
+      )}
+
+      {patientToDelete && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0A1628]/55 p-4 backdrop-blur-sm"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !deletingPatientId) {
+              setPatientToDelete(null);
+              setDeleteError('');
+            }
+          }}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-patient-title"
+            aria-describedby="delete-patient-description"
+            className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl"
+          >
+            <div className="p-6 sm:p-7">
+              <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-full bg-red-100 text-red-600">
+                <AlertTriangle className="h-6 w-6" />
+              </div>
+              <h2 id="delete-patient-title" className="text-xl font-bold text-[#0A1628]">
+                Delete patient appointment?
+              </h2>
+              <p id="delete-patient-description" className="mt-2 text-sm leading-6 text-gray-600">
+                This will permanently delete the appointment for{' '}
+                <span className="font-semibold text-[#0A1628]">{patientToDelete.name}</span>.
+                This action cannot be undone.
+              </p>
+              {deleteError && (
+                <div role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                  {deleteError}
+                </div>
+              )}
+            </div>
+            <div className="flex flex-col-reverse gap-3 border-t border-gray-100 bg-gray-50 px-6 py-4 sm:flex-row sm:justify-end sm:px-7">
+              <button
+                type="button"
+                disabled={Boolean(deletingPatientId)}
+                onClick={() => {
+                  setPatientToDelete(null);
+                  setDeleteError('');
+                }}
+                className="rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(deletingPatientId)}
+                onClick={confirmDeletePatient}
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {deletingPatientId ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Trash2 className="h-4 w-4" />
+                )}
+                {deletingPatientId ? 'Deleting...' : 'Delete appointment'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showAddPatient && (
+        <div
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !isSaving) setShowAddPatient(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="add-patient-title"
+            className="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto"
+          >
+            <div className="sticky top-0 bg-white border-b border-gray-100 p-5 flex items-center justify-between z-10">
+              <div>
+                <h2 id="add-patient-title" className="text-xl font-bold text-[#0A1628]">
+                  Add Patient
+                </h2>
+                <p className="text-sm text-gray-500 mt-1">Enter patient and appointment details.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddPatient(false)}
+                disabled={isSaving}
+                aria-label="Close form"
+                className="p-2 hover:bg-gray-100 rounded-lg disabled:opacity-50"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleAddPatient} className="p-5 space-y-4">
+              {formError && (
+                <div role="alert" className="p-3 rounded-lg bg-red-50 text-red-700 text-sm">
+                  {formError}
+                </div>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <label className="text-sm font-medium text-gray-700">
+                  Patient name *
+                  <input
+                    required
+                    maxLength={120}
+                    autoComplete="name"
+                    value={formData.patientName}
+                    onChange={(event) => setFormData({ ...formData, patientName: event.target.value })}
+                    className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 font-normal focus:outline-none focus:ring-2 focus:ring-[#0A1628]"
+                  />
+                </label>
+                <label className="text-sm font-medium text-gray-700">
+                  Phone number *
+                  <input
+                    required
+                    type="tel"
+                    inputMode="numeric"
+                    pattern="[0-9]{10}"
+                    minLength={10}
+                    maxLength={10}
+                    autoComplete="tel"
+                    placeholder="10-digit number"
+                    title="Enter exactly 10 digits"
+                    value={formData.phoneNumber}
+                    onChange={(event) =>
+                      setFormData({
+                        ...formData,
+                        phoneNumber: event.target.value.replace(/\D/g, ''),
+                      })
+                    }
+                    className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 font-normal focus:outline-none focus:ring-2 focus:ring-[#0A1628]"
+                  />
+                  <span className="mt-1 block text-xs font-normal text-gray-500">
+                    Enter exactly 10 digits.
+                  </span>
+                </label>
+                <label className="text-sm font-medium text-gray-700">
+                  Patient type *
+                  <select
+                    required
+                    value={formData.patientType}
+                    onChange={(event) =>
+                      setFormData({
+                        ...formData,
+                        patientType: event.target.value as PatientFormData['patientType'],
+                      })
+                    }
+                    className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 font-normal focus:outline-none focus:ring-2 focus:ring-[#0A1628]"
+                  >
+                    <option>New Patient</option>
+                    <option>Returning Patient</option>
+                  </select>
+                </label>
+                <label className="text-sm font-medium text-gray-700">
+                  Department *
+                  <select
+                    required
+                    value={formData.department}
+                    onChange={(event) => setFormData({ ...formData, department: event.target.value })}
+                    className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 font-normal focus:outline-none focus:ring-2 focus:ring-[#0A1628]"
+                  >
+                    {DEPARTMENTS.map((department) => (
+                      <option key={department.id} value={department.label}>{department.label}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="text-sm font-medium text-gray-700">
+                  Appointment date *
+                  <input
+                    required
+                    type="date"
+                    value={formData.preferredDate}
+                    onChange={(event) => setFormData({ ...formData, preferredDate: event.target.value })}
+                    className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 font-normal focus:outline-none focus:ring-2 focus:ring-[#0A1628]"
+                  />
+                </label>
+                <label className="text-sm font-medium text-gray-700">
+                  Appointment time *
+                  <select
+                    required
+                    value={formData.preferredTime}
+                    onChange={(event) => setFormData({ ...formData, preferredTime: event.target.value })}
+                    className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 font-normal focus:outline-none focus:ring-2 focus:ring-[#0A1628]"
+                  >
+                    {timeSlots.map((time) => <option key={time}>{time}</option>)}
+                  </select>
+                </label>
+                <label className="text-sm font-medium text-gray-700 sm:col-span-2">
+                  Reason for visit / symptoms *
+                  <textarea
+                    required
+                    maxLength={1000}
+                    rows={3}
+                    value={formData.symptoms}
+                    onChange={(event) => setFormData({ ...formData, symptoms: event.target.value })}
+                    className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 font-normal focus:outline-none focus:ring-2 focus:ring-[#0A1628]"
+                  />
+                </label>
+                <label className="text-sm font-medium text-gray-700">
+                  Insurance *
+                  <select
+                    required
+                    value={formData.hasInsurance}
+                    onChange={(event) =>
+                      setFormData({
+                        ...formData,
+                        hasInsurance: event.target.value as PatientFormData['hasInsurance'],
+                      })
+                    }
+                    className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 font-normal focus:outline-none focus:ring-2 focus:ring-[#0A1628]"
+                  >
+                    <option value="No">No insurance</option>
+                    <option value="Yes">Insured</option>
+                  </select>
+                </label>
+              </div>
+              <div className="flex justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={() => setShowAddPatient(false)}
+                  className="px-4 py-2 rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0A1628] text-white hover:bg-[#1A3A5C] disabled:opacity-60"
+                >
+                  {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {isSaving ? 'Saving...' : 'Save Patient'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
@@ -280,6 +633,7 @@ export default function PricePage() {
                     <th className="px-4 py-3 text-left text-sm font-semibold w-[120px]">Date</th>
                     <th className="px-4 py-3 text-left text-sm font-semibold w-[110px]">Time</th>
                     <th className="px-4 py-3 text-left text-sm font-semibold w-[130px]">Status</th>
+                    <th className="px-4 py-3 text-center text-sm font-semibold w-[90px]">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -311,6 +665,25 @@ export default function PricePage() {
                           {getStatusIcon(patient.status)}
                           {getStatusBadge(patient.status)}
                         </div>
+                      </td>
+                      <td className="px-4 py-3 text-center">
+                        <button
+                          type="button"
+                          title={`Delete ${patient.name}'s appointment`}
+                          aria-label={`Delete ${patient.name}'s appointment`}
+                          disabled={deletingPatientId === patient.id}
+                          onClick={() => {
+                            setDeleteError('');
+                            setPatientToDelete(patient);
+                          }}
+                          className="inline-flex items-center justify-center p-2 text-red-600 hover:bg-red-50 hover:text-red-700 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          {deletingPatientId === patient.id ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <Trash2 className="w-4 h-4" />
+                          )}
+                        </button>
                       </td>
                     </tr>
                   ))}
