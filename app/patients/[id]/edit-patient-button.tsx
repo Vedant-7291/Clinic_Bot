@@ -161,13 +161,13 @@ export default function EditPatientButton({
               <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70 sm:p-5">
                 <SectionTitle>Patient information</SectionTitle>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Patient name *">
-                    <input required maxLength={120} className={inputClassName} value={values.patientName}
-                      onChange={(event) => setValues({ ...values, patientName: event.target.value })} />
-                  </Field>
                   <Field label="Phone number *">
                     <input required type="tel" className={inputClassName} value={values.phoneNumber}
                       onChange={(event) => setValues({ ...values, phoneNumber: event.target.value })} />
+                  </Field>
+                  <Field label="Patient name *">
+                    <input required maxLength={120} className={inputClassName} value={values.patientName}
+                      onChange={(event) => setValues({ ...values, patientName: event.target.value })} />
                   </Field>
                   <Field label="Patient code">
                     <input maxLength={60} className={inputClassName} value={values.patientCode}

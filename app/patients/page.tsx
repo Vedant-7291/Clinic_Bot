@@ -175,6 +175,7 @@ export default function PatientManagementPage() {
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<'all' | 'attended' | 'pending'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [patientNumberQuery, setPatientNumberQuery] = useState('');
   const [showFilterDropdown, setShowFilterDropdown] = useState(false);
   const [showAddPatient, setShowAddPatient] = useState(false);
   const [formData, setFormData] = useState<PatientFormData>(emptyPatientForm);
@@ -345,10 +346,13 @@ export default function PatientManagementPage() {
 
   const filteredPatients = patients.filter(p => {
     const q = searchQuery.toLowerCase();
+    const numberQuery = patientNumberQuery;
     const matchesStatus = statusFilter === 'all' || p.status === statusFilter;
     const matchesCategory = activeCategory === 'All' || p.category === activeCategory;
     const matchesSearch = p.name.toLowerCase().includes(q) || p.service.toLowerCase().includes(q) || p.category.toLowerCase().includes(q);
-    return matchesStatus && matchesCategory && matchesSearch;
+    const matchesPatientNumber = !numberQuery || [p.phoneNumber, p.patientCode]
+      .some(value => value.replace(/\D/g, '').includes(numberQuery));
+    return matchesStatus && matchesCategory && matchesSearch && matchesPatientNumber;
   });
 
   const totalPatients = patients.length;
@@ -589,7 +593,7 @@ export default function PatientManagementPage() {
       {showAddPatient && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/30 p-4 backdrop-blur-sm"
           onMouseDown={e => { if (e.target === e.currentTarget && !isSaving) setShowAddPatient(false); }}>
-          <div role="dialog" aria-modal="true" className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
+          <div role="dialog" aria-modal="true" className="max-h-[90vh] w-full max-w-6xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white/95 px-5 py-4 backdrop-blur">
               <div>
                 <h2 className="text-lg font-semibold text-slate-900">Add Patient</h2>
@@ -598,10 +602,17 @@ export default function PatientManagementPage() {
               <button type="button" disabled={isSaving} onClick={() => setShowAddPatient(false)}
                 className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"><X className="h-5 w-5" /></button>
             </div>
-            <form onSubmit={handleAddPatient} className="space-y-4 p-5">
+            <form onSubmit={handleAddPatient} className="space-y-3 p-4 sm:p-5 [&_input]:py-1.5 [&_select]:py-1.5 [&_textarea]:py-1.5">
               {formError && <div role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700 ring-1 ring-rose-200">{formError}</div>}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <label className="text-sm font-medium text-slate-700 sm:col-span-2">Patient photo
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <label className="text-sm font-medium text-slate-700">Phone number *
+                  <input required type="tel" inputMode="numeric" pattern="[0-9]{10}" minLength={10} maxLength={10} autoComplete="tel"
+                    placeholder="10-digit number" value={formData.phoneNumber}
+                    onChange={e => setFormData({ ...formData, phoneNumber: e.target.value.replace(/\D/g, '') })}
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
+                  <span className="mt-1 block text-xs font-normal text-slate-500">Enter exactly 10 digits.</span>
+                </label>
+                <label className="text-sm font-medium text-slate-700 sm:col-span-2 xl:col-span-4">Patient photo
                   <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhotoChange}
                     className="mt-1 block w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-indigo-700" />
                   <span className="mt-1 block text-xs font-normal text-slate-500">JPG, PNG, or WebP; maximum 2 MB.</span>
@@ -651,31 +662,24 @@ export default function PatientManagementPage() {
                     onChange={e => setFormData({ ...formData, age: e.target.value })}
                     className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
                 </label>
-                <label className="text-sm font-medium text-slate-700">Phone number *
-                  <input required type="tel" inputMode="numeric" pattern="[0-9]{10}" minLength={10} maxLength={10} autoComplete="tel"
-                    placeholder="10-digit number" value={formData.phoneNumber}
-                    onChange={e => setFormData({ ...formData, phoneNumber: e.target.value.replace(/\D/g, '') })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
-                  <span className="mt-1 block text-xs font-normal text-slate-500">Enter exactly 10 digits.</span>
-                </label>
-                <label className="text-sm font-medium text-slate-700 sm:col-span-2">Known case of
+                <label className="text-sm font-medium text-slate-700 sm:col-span-2 xl:col-span-4">Known case of
                   <textarea maxLength={2000} rows={2} value={formData.knownCaseOf}
                     onChange={e => setFormData({ ...formData, knownCaseOf: e.target.value })}
                     className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
                 </label>
-                <label className="text-sm font-medium text-slate-700 sm:col-span-2">Sensitive to
+                <label className="text-sm font-medium text-slate-700 sm:col-span-2 xl:col-span-4">Sensitive to
                   <textarea maxLength={2000} rows={2} value={formData.sensitiveTo}
                     onChange={e => setFormData({ ...formData, sensitiveTo: e.target.value })}
                     className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
                 </label>
-                <label className="text-sm font-medium text-slate-700 sm:col-span-2">Past/personal history
+                <label className="text-sm font-medium text-slate-700 sm:col-span-2 xl:col-span-4">Past/personal history
                   <textarea maxLength={2000} rows={2} value={formData.pastPersonalHistory}
                     onChange={e => setFormData({ ...formData, pastPersonalHistory: e.target.value })}
                     className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
                 </label>
-                <div className="sm:col-span-2">
+                <div className="sm:col-span-2 xl:col-span-4">
                   <h3 className="text-sm font-semibold text-slate-800">Examination & appearance</h3>
-                  <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
                     <label className="text-sm font-medium text-slate-700">Temperature (°C)
                       <input type="number" step="0.1" value={formData.temperature}
                         onChange={e => setFormData({ ...formData, temperature: e.target.value })}
@@ -703,17 +707,17 @@ export default function PatientManagementPage() {
                     </label>
                   </div>
                 </div>
-                <label className="text-sm font-medium text-slate-700 sm:col-span-2">Complaint & on examination *
+                <label className="text-sm font-medium text-slate-700 sm:col-span-2 xl:col-span-4">Complaint & on examination *
                   <textarea required maxLength={1000} rows={3} value={formData.symptoms}
                     onChange={e => setFormData({ ...formData, symptoms: e.target.value })}
                     className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
                 </label>
-                <label className="text-sm font-medium text-slate-700 sm:col-span-2">Investigation findings
+                <label className="text-sm font-medium text-slate-700 sm:col-span-2 xl:col-span-4">Investigation findings
                   <textarea maxLength={3000} rows={3} value={formData.investigationFindings}
                     onChange={e => setFormData({ ...formData, investigationFindings: e.target.value })}
                     className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
                 </label>
-                <label className="text-sm font-medium text-slate-700 sm:col-span-2">Remarks
+                <label className="text-sm font-medium text-slate-700 sm:col-span-2 xl:col-span-4">Remarks
                   <textarea maxLength={2000} rows={2} value={formData.remarks}
                     onChange={e => setFormData({ ...formData, remarks: e.target.value })}
                     className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
@@ -781,16 +785,26 @@ export default function PatientManagementPage() {
       <div className="mt-2">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="text-lg font-semibold text-slate-900">Patient Appointments</h2>
-          <div className="flex items-center gap-3">
-            <div className="relative">
+          <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+            <div className="relative w-full sm:w-auto">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input type="text" placeholder="Search patients..." value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                className="w-48 rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-4 text-sm text-slate-700 placeholder:text-slate-400 shadow-sm focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10 md:w-64" />
+                className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-4 text-sm text-slate-700 placeholder:text-slate-400 shadow-sm focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10 sm:w-48 md:w-64" />
             </div>
-            <div className="relative">
+            <input
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              aria-label="Filter by phone number or patient code"
+              placeholder="Phone / patient code"
+              value={patientNumberQuery}
+              onChange={e => setPatientNumberQuery(e.target.value.replace(/\D/g, ''))}
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 placeholder:text-slate-400 shadow-sm focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10 sm:w-44 md:w-52"
+            />
+            <div className="relative w-full sm:w-auto">
               <button onClick={() => setShowFilterDropdown(!showFilterDropdown)}
-                className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50">
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 sm:w-auto">
                 <Filter className="h-4 w-4" /> Filter
                 {statusFilter !== 'all' && <span className="h-2 w-2 rounded-full bg-indigo-500" />}
               </button>
@@ -836,7 +850,18 @@ export default function PatientManagementPage() {
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2.5">
                           <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-indigo-50 text-xs font-semibold text-indigo-600 ring-1 ring-indigo-600/10">
-                            {p.name.split(' ').map(n => n[0]).join('').slice(0, 2)}
+                            {p.photoUrl ? (
+                              <Image
+                                src={p.photoUrl}
+                                alt={`${p.name} photo`}
+                                width={32}
+                                height={32}
+                                unoptimized
+                                className="h-8 w-8 rounded-full object-cover"
+                              />
+                            ) : (
+                              p.name.split(' ').map(n => n[0]).join('').slice(0, 2)
+                            )}
                           </div>
                           <span className="truncate font-medium text-slate-900">{p.name}</span>
                         </div>
