@@ -74,8 +74,8 @@ const AppointmentSchema = new Schema<IAppointment>(
     },
     price: { type: Number, default: 0 },
   },
-  { timestamps: true }
+  { timestamps: true, collection: 'appointments' }
 );
 
 export default models.Appointment ||
-  model<IAppointment>('Appointment', AppointmentSchema);
+  model<IAppointment>('Appointment', AppointmentSchema, 'appointments');
