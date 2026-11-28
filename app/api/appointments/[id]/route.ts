@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import Appointment from '../../../../models/Appointments';
+import Medicine from '@/models/Medicine';
 
 // PATCH /api/appointments/:id — used by the dashboard to mark an
 // appointment Completed/Cancelled or to assign a doctor.
@@ -75,7 +76,14 @@ export async function DELETE(
   try {
     await connectDB();
     const { id } = await params;
-    await Appointment.findByIdAndDelete(id);
+    const appointment = await Appointment.findByIdAndDelete(id);
+    if (!appointment) {
+      return NextResponse.json(
+        { error: 'Appointment not found' },
+        { status: 404 }
+      );
+    }
+    await Medicine.deleteMany({ patientId: id });
     return NextResponse.json({ status: 'deleted' });
   } catch (error) {
     console.error('DELETE /api/appointments/[id] error:', error);

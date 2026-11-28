@@ -1,11 +1,11 @@
 'use client';
 
-import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
+import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
   Filter, CheckCircle, Clock, Search, Loader2, Plus, X, Trash2, AlertTriangle,
-  Users, Eye,
+  Users, Eye, Pill,
 } from 'lucide-react';
 import { DEPARTMENTS, SERVICE_CATALOG, getServiceByDepartment } from '@/lib/departments';
 
@@ -96,7 +96,35 @@ interface Patient {
   price: number;
 }
 
+interface Medicine {
+  _id: string;
+  medicineName: string;
+  dosage: string;
+  frequency: string;
+  duration: string;
+  instructions: string;
+  createdAt: string;
+}
+
+interface MedicineFormData {
+  medicineName: string;
+  dosage: string;
+  frequency: string;
+  duration: string;
+  instructions: string;
+}
+
 const categories = ['All', ...SERVICE_CATALOG.map(s => s.category)];
+
+function emptyMedicineForm(): MedicineFormData {
+  return {
+    medicineName: '',
+    dosage: '',
+    frequency: '',
+    duration: '',
+    instructions: '',
+  };
+}
 
 function emptyPatientForm(): PatientFormData {
   const today = new Date();
@@ -156,6 +184,14 @@ export default function PatientManagementPage() {
   const [deletingPatientId, setDeletingPatientId] = useState<string | null>(null);
   const [patientToDelete, setPatientToDelete] = useState<Patient | null>(null);
   const [deleteError, setDeleteError] = useState('');
+  const [medicinePatient, setMedicinePatient] = useState<Patient | null>(null);
+  const [medicines, setMedicines] = useState<Medicine[]>([]);
+  const [medicineForm, setMedicineForm] = useState<MedicineFormData>(emptyMedicineForm);
+  const [medicineLoadError, setMedicineLoadError] = useState('');
+  const [medicineFormError, setMedicineFormError] = useState('');
+  const [isLoadingMedicines, setIsLoadingMedicines] = useState(false);
+  const [isSavingMedicine, setIsSavingMedicine] = useState(false);
+  const medicineRequestId = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -241,6 +277,72 @@ export default function PatientManagementPage() {
     } finally { setDeletingPatientId(null); }
   }
 
+  function openMedicineManager(patient: Patient) {
+    const requestId = ++medicineRequestId.current;
+    setMedicinePatient(patient);
+    setMedicines([]);
+    setMedicineForm(emptyMedicineForm());
+    setMedicineLoadError('');
+    setMedicineFormError('');
+    setIsLoadingMedicines(true);
+
+    async function loadMedicines() {
+      try {
+        const response = await fetch(`/api/appointments/${encodeURIComponent(patient.id)}/medicines`, {
+          cache: 'no-store',
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error ?? 'Could not load medicines.');
+        if (requestId === medicineRequestId.current) setMedicines(result as Medicine[]);
+      } catch (loadError) {
+        if (requestId === medicineRequestId.current) {
+          setMedicineLoadError(loadError instanceof Error ? loadError.message : 'Could not load medicines.');
+        }
+      } finally {
+        if (requestId === medicineRequestId.current) setIsLoadingMedicines(false);
+      }
+    }
+
+    void loadMedicines();
+  }
+
+  function closeMedicineManager() {
+    if (isSavingMedicine) return;
+    medicineRequestId.current += 1;
+    setMedicinePatient(null);
+    setMedicineLoadError('');
+    setMedicineFormError('');
+  }
+
+  async function handleAddMedicine(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!medicinePatient) return;
+
+    setMedicineFormError('');
+    setIsSavingMedicine(true);
+    try {
+      const response = await fetch(
+        `/api/appointments/${encodeURIComponent(medicinePatient.id)}/medicines`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(medicineForm),
+        }
+      );
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? 'Could not save medicine.');
+
+      setMedicines(current => [result as Medicine, ...current]);
+      setMedicineForm(emptyMedicineForm());
+    } catch (saveError) {
+      setMedicineFormError(
+        saveError instanceof Error ? saveError.message : 'Could not save medicine.'
+      );
+    } finally {
+      setIsSavingMedicine(false);
+    }
+  }
+
   const filteredPatients = patients.filter(p => {
     const q = searchQuery.toLowerCase();
     const matchesStatus = statusFilter === 'all' || p.status === statusFilter;
@@ -274,6 +376,185 @@ export default function PatientManagementPage() {
       </div>
 
       {error && <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
+
+      {medicinePatient && (
+        <div
+          className="fixed inset-0 z-[55] flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-sm"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget) closeMedicineManager();
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="medicine-dialog-title"
+            className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-slate-50 shadow-2xl"
+          >
+            <header className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/95 px-5 py-4 backdrop-blur sm:px-7">
+              <div>
+                <h2 id="medicine-dialog-title" className="text-lg font-semibold text-slate-900">
+                  Medicines for {medicinePatient.name}
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Add and review medicines recorded for this patient.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close medicines"
+                disabled={isSavingMedicine}
+                onClick={closeMedicineManager}
+                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </header>
+
+            <div className="space-y-5 p-4 sm:p-6">
+              <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70 sm:p-5">
+                <div className="mb-4 flex items-center gap-3">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-600/10">
+                    <Pill className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900">Add medicine</h3>
+                    <p className="text-xs text-slate-500">Enter details as prescribed by the clinician.</p>
+                  </div>
+                </div>
+
+                <form onSubmit={handleAddMedicine} className="space-y-4">
+                  {medicineFormError && (
+                    <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+                      {medicineFormError}
+                    </div>
+                  )}
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="text-sm font-medium text-slate-700">
+                      Medicine name *
+                      <input
+                        required
+                        maxLength={120}
+                        value={medicineForm.medicineName}
+                        onChange={event => setMedicineForm({ ...medicineForm, medicineName: event.target.value })}
+                        placeholder="Medicine name"
+                        className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal text-slate-800 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10"
+                      />
+                    </label>
+                    <label className="text-sm font-medium text-slate-700">
+                      Dosage *
+                      <input
+                        required
+                        maxLength={120}
+                        value={medicineForm.dosage}
+                        onChange={event => setMedicineForm({ ...medicineForm, dosage: event.target.value })}
+                        placeholder="As prescribed"
+                        className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal text-slate-800 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10"
+                      />
+                    </label>
+                    <label className="text-sm font-medium text-slate-700">
+                      Frequency *
+                      <input
+                        required
+                        maxLength={120}
+                        value={medicineForm.frequency}
+                        onChange={event => setMedicineForm({ ...medicineForm, frequency: event.target.value })}
+                        placeholder="As prescribed"
+                        className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal text-slate-800 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10"
+                      />
+                    </label>
+                    <label className="text-sm font-medium text-slate-700">
+                      Duration *
+                      <input
+                        required
+                        maxLength={120}
+                        value={medicineForm.duration}
+                        onChange={event => setMedicineForm({ ...medicineForm, duration: event.target.value })}
+                        placeholder="As prescribed"
+                        className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal text-slate-800 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10"
+                      />
+                    </label>
+                    <label className="text-sm font-medium text-slate-700 sm:col-span-2">
+                      Instructions
+                      <textarea
+                        rows={2}
+                        maxLength={1000}
+                        value={medicineForm.instructions}
+                        onChange={event => setMedicineForm({ ...medicineForm, instructions: event.target.value })}
+                        placeholder="Additional instructions"
+                        className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal text-slate-800 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10"
+                      />
+                    </label>
+                  </div>
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={isSavingMedicine}
+                      className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {isSavingMedicine ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                      {isSavingMedicine ? 'Saving...' : 'Save medicine'}
+                    </button>
+                  </div>
+                </form>
+              </section>
+
+              <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70 sm:p-5">
+                <div className="mb-4 flex items-center justify-between">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900">Saved medicines</h3>
+                    <p className="mt-0.5 text-xs text-slate-500">Linked to this patient record.</p>
+                  </div>
+                  {!isLoadingMedicines && !medicineLoadError && (
+                    <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">
+                      {medicines.length}
+                    </span>
+                  )}
+                </div>
+
+                {isLoadingMedicines ? (
+                  <div className="flex items-center justify-center gap-2 py-8 text-sm text-slate-500">
+                    <Loader2 className="h-4 w-4 animate-spin" /> Loading medicines...
+                  </div>
+                ) : medicineLoadError ? (
+                  <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+                    {medicineLoadError}
+                  </div>
+                ) : medicines.length ? (
+                  <div className="space-y-3">
+                    {medicines.map(medicine => (
+                      <article key={medicine._id} className="rounded-xl border border-slate-200 p-4">
+                        <div className="flex items-start gap-3">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                            <Pill className="h-4 w-4" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <h4 className="font-semibold text-slate-900">{medicine.medicineName}</h4>
+                            <p className="mt-1 text-sm text-slate-600">
+                              {medicine.dosage} <span className="text-slate-300">·</span> {medicine.frequency}
+                              <span className="text-slate-300"> · </span>{medicine.duration}
+                            </p>
+                            {medicine.instructions && (
+                              <p className="mt-2 whitespace-pre-wrap text-sm leading-5 text-slate-500">
+                                {medicine.instructions}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center">
+                    <Pill className="mx-auto h-6 w-6 text-slate-300" />
+                    <p className="mt-2 text-sm font-medium text-slate-700">No medicines recorded yet</p>
+                    <p className="mt-1 text-xs text-slate-500">Add a medicine above to save it to this patient.</p>
+                  </div>
+                )}
+              </section>
+            </div>
+          </section>
+        </div>
+      )}
 
       {/* Delete Confirm */}
       {patientToDelete && (
@@ -538,7 +819,7 @@ export default function PatientManagementPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] text-sm">
+              <table className="w-full min-w-[780px] text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50/80">
                     <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Patient</th>
@@ -576,16 +857,30 @@ export default function PatientManagementPage() {
                       </td>
                       <td className="px-4 py-3 text-center">
                         <div className="inline-flex items-center gap-1">
-                          <Link href={`/patients/${encodeURIComponent(p.id)}`} title="View patient details"
+                          <Link href={`/patients/${encodeURIComponent(p.id)}`}
                             aria-label={`View ${p.name} details`}
-                            className="inline-flex items-center justify-center rounded-lg p-2 text-slate-400 transition hover:bg-indigo-50 hover:text-indigo-600">
+                            className="group inline-flex items-center justify-center gap-0 rounded-lg p-2 text-slate-400 transition-all duration-200 hover:gap-1.5 hover:bg-indigo-50 hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
                             <Eye className="h-4 w-4" />
+                            <span className="max-w-0 overflow-hidden whitespace-nowrap text-xs font-medium opacity-0 transition-all duration-200 group-hover:max-w-24 group-hover:opacity-100 group-focus-visible:max-w-24 group-focus-visible:opacity-100">
+                              View patient
+                            </span>
                           </Link>
-                          <button type="button" title="Delete appointment" aria-label={`Delete ${p.name}`}
+                          <button type="button" aria-label={`Add medicine for ${p.name}`}
+                            onClick={() => openMedicineManager(p)}
+                            className="group inline-flex items-center justify-center gap-0 rounded-lg p-2 text-slate-400 transition-all duration-200 hover:gap-1.5 hover:bg-indigo-50 hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+                            <Pill className="h-4 w-4" />
+                            <span className="max-w-0 overflow-hidden whitespace-nowrap text-xs font-medium opacity-0 transition-all duration-200 group-hover:max-w-28 group-hover:opacity-100 group-focus-visible:max-w-28 group-focus-visible:opacity-100">
+                              Add medicine
+                            </span>
+                          </button>
+                          <button type="button" aria-label={`Delete ${p.name}`}
                             disabled={deletingPatientId === p.id}
                             onClick={() => { setDeleteError(''); setPatientToDelete(p); }}
-                            className="inline-flex items-center justify-center rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50">
+                            className="group inline-flex items-center justify-center gap-0 rounded-lg p-2 text-slate-400 transition-all duration-200 hover:gap-1.5 hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:opacity-50">
                             {deletingPatientId === p.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                            <span className="max-w-0 overflow-hidden whitespace-nowrap text-xs font-medium opacity-0 transition-all duration-200 group-hover:max-w-32 group-hover:opacity-100 group-focus-visible:max-w-32 group-focus-visible:opacity-100">
+                              Delete appointment
+                            </span>
                           </button>
                         </div>
                       </td>
