@@ -14,14 +14,41 @@ export async function PATCH(
     const body = await req.json();
 
     const allowedUpdates: Record<string, unknown> = {};
-    if (body.status) allowedUpdates.status = body.status;
-    if (body.assignedDoctor !== undefined)
-      allowedUpdates.assignedDoctor = body.assignedDoctor;
+    const editableFields = [
+      'patientName',
+      'phoneNumber',
+      'patientType',
+      'department',
+      'assignedDoctor',
+      'preferredDate',
+      'preferredTime',
+      'symptoms',
+      'patientCode',
+      'history',
+      'sex',
+      'age',
+      'knownCaseOf',
+      'sensitiveTo',
+      'pastPersonalHistory',
+      'remarks',
+      'temperature',
+      'bloodPressure',
+      'weight',
+      'rbs',
+      'spo2',
+      'investigationFindings',
+      'hasInsurance',
+      'status',
+      'price',
+    ] as const;
+    for (const field of editableFields) {
+      if (field in body) allowedUpdates[field] = body[field];
+    }
 
     const appointment = await Appointment.findByIdAndUpdate(
       id,
       allowedUpdates,
-      { new: true }
+      { new: true, runValidators: true }
     );
 
     if (!appointment) {
