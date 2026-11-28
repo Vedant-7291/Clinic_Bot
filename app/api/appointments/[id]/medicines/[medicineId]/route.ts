@@ -57,3 +57,34 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
     );
   }
 }
+
+export async function DELETE(_req: NextRequest, { params }: RouteContext) {
+  try {
+    const { id, medicineId } = await params;
+    if (!Types.ObjectId.isValid(id) || !Types.ObjectId.isValid(medicineId)) {
+      return NextResponse.json({ error: 'Invalid patient or medicine ID' }, { status: 400 });
+    }
+
+    await connectDB();
+    const patient = await Appointment.findById(id).select('_id').lean();
+    if (!patient) {
+      return NextResponse.json({ error: 'Patient not found' }, { status: 404 });
+    }
+
+    const medicine = await Medicine.findOneAndDelete({
+      _id: medicineId,
+      patientId: patient._id,
+    });
+    if (!medicine) {
+      return NextResponse.json({ error: 'Medicine not found for this patient' }, { status: 404 });
+    }
+
+    return NextResponse.json({ status: 'deleted' });
+  } catch (error) {
+    console.error('DELETE /api/appointments/[id]/medicines/[medicineId] error:', error);
+    return NextResponse.json(
+      { error: 'Failed to delete patient medicine' },
+      { status: 500 }
+    );
+  }
+}
