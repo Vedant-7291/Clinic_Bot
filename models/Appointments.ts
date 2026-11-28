@@ -13,6 +13,22 @@ export interface IAppointment extends Document {
   preferredDate: string;
   preferredTime: string;
   symptoms: string;
+  photoDataUrl: string;
+  photoUrl: string;
+  patientCode: string;
+  history: string;
+  sex: string;
+  age: string;
+  knownCaseOf: string;
+  sensitiveTo: string;
+  pastPersonalHistory: string;
+  remarks: string;
+  temperature: string;
+  bloodPressure: string;
+  weight: string;
+  rbs: string;
+  spo2: string;
+  investigationFindings: string;
   hasInsurance: InsuranceAnswer;
   status: AppointmentStatus;
   price: number;
@@ -34,6 +50,22 @@ const AppointmentSchema = new Schema<IAppointment>(
     preferredDate: { type: String, required: true },
     preferredTime: { type: String, required: true },
     symptoms: { type: String, default: 'Not provided' },
+    photoDataUrl: { type: String, default: '' },
+    photoUrl: { type: String, default: '' },
+    patientCode: { type: String, default: '', trim: true },
+    history: { type: String, default: '' },
+    sex: { type: String, default: '' },
+    age: { type: String, default: '' },
+    knownCaseOf: { type: String, default: '' },
+    sensitiveTo: { type: String, default: '' },
+    pastPersonalHistory: { type: String, default: '' },
+    remarks: { type: String, default: '' },
+    temperature: { type: String, default: '' },
+    bloodPressure: { type: String, default: '' },
+    weight: { type: String, default: '' },
+    rbs: { type: String, default: '' },
+    spo2: { type: String, default: '' },
+    investigationFindings: { type: String, default: '' },
     hasInsurance: { type: String, enum: ['Yes', 'No'], default: 'No' },
     status: {
       type: String,

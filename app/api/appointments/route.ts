@@ -1,6 +1,47 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createHash } from 'node:crypto';
 import { connectDB } from '../../../lib/mongodb';
 import Appointment from '../../../models/Appointments';
+
+async function uploadPatientPhoto(photoDataUrl: string) {
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+  const apiKey = process.env.CLOUDINARY_API_KEY;
+  const apiSecret = process.env.CLOUDINARY_API_SECRET;
+  if (!cloudName || !apiKey || !apiSecret) {
+    throw new Error('Cloudinary environment variables are not configured');
+  }
+
+  const photoMatch = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]*={0,2})$/.exec(photoDataUrl);
+  if (!photoMatch) throw new Error('Invalid patient photo data');
+
+  const [, mimeType, base64] = photoMatch;
+  const folder = 'patient-photos';
+  const timestamp = Math.floor(Date.now() / 1000);
+  const signature = createHash('sha1')
+    .update(`folder=${folder}&timestamp=${timestamp}${apiSecret}`)
+    .digest('hex');
+  const bytes = Buffer.from(base64, 'base64');
+  const imageBytes = new Uint8Array(bytes.byteLength);
+  imageBytes.set(bytes);
+
+  const form = new FormData();
+  form.append('file', new Blob([imageBytes], { type: mimeType }), `patient-photo.${mimeType.split('/')[1]}`);
+  form.append('api_key', apiKey);
+  form.append('timestamp', String(timestamp));
+  form.append('folder', folder);
+  form.append('signature', signature);
+
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`, {
+    method: 'POST',
+    body: form,
+  });
+  const result = await response.json();
+  if (!response.ok || typeof result.secure_url !== 'string') {
+    throw new Error(`Cloudinary upload failed (${response.status})`);
+  }
+
+  return result.secure_url;
+}
 
 // GET /api/appointments — list every appointment, newest first.
 // Supports optional ?status=Confirmed|Completed|Cancelled and
@@ -18,6 +59,7 @@ export async function GET(req: NextRequest) {
     if (department && department !== 'All') filter.department = department;
 
     const appointments = await Appointment.find(filter)
+      .select('-photoDataUrl')
       .sort({ createdAt: -1 })
       .lean();
 
@@ -37,6 +79,47 @@ export async function POST(req: NextRequest) {
   try {
     await connectDB();
     const body = await req.json();
+    const photoDataUrl = body.photoDataUrl ?? '';
+
+    if (typeof photoDataUrl !== 'string') {
+      return NextResponse.json({ error: 'Invalid patient photo' }, { status: 400 });
+    }
+
+    if (photoDataUrl) {
+      const photoMatch = /^data:image\/(?:jpeg|png|webp);base64,([A-Za-z0-9+/]*={0,2})$/.exec(photoDataUrl);
+      if (!photoMatch) {
+        return NextResponse.json({ error: 'Photo must be a JPG, PNG, or WebP image' }, { status: 400 });
+      }
+      const base64 = photoMatch[1];
+      const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
+      const photoBytes = Math.floor((base64.length * 3) / 4) - padding;
+      if (photoBytes > 2 * 1024 * 1024) {
+        return NextResponse.json({ error: 'Photo must be 2 MB or smaller' }, { status: 400 });
+      }
+    }
+    if (photoDataUrl && (
+      !process.env.CLOUDINARY_CLOUD_NAME ||
+      !process.env.CLOUDINARY_API_KEY ||
+      !process.env.CLOUDINARY_API_SECRET
+    )) {
+      return NextResponse.json(
+        { error: 'Cloudinary is not configured. Check the CLOUDINARY_* values in .env.local.' },
+        { status: 503 }
+      );
+    }
+
+    let photoUrl = '';
+    if (photoDataUrl) {
+      try {
+        photoUrl = await uploadPatientPhoto(photoDataUrl);
+      } catch (error) {
+        console.error('Cloudinary patient photo upload failed:', error);
+        return NextResponse.json(
+          { error: 'Photo upload failed. The patient was not saved; please try again.' },
+          { status: 502 }
+        );
+      }
+    }
 
     const appointment = await Appointment.create({
       patientName: body.patientName,
@@ -47,6 +130,21 @@ export async function POST(req: NextRequest) {
       preferredDate: body.preferredDate,
       preferredTime: body.preferredTime,
       symptoms: body.symptoms ?? 'Not provided',
+      photoUrl,
+      patientCode: body.patientCode ?? '',
+      history: body.history ?? '',
+      sex: body.sex ?? '',
+      age: body.age ?? '',
+      knownCaseOf: body.knownCaseOf ?? '',
+      sensitiveTo: body.sensitiveTo ?? '',
+      pastPersonalHistory: body.pastPersonalHistory ?? '',
+      remarks: body.remarks ?? '',
+      temperature: body.temperature ?? '',
+      bloodPressure: body.bloodPressure ?? '',
+      weight: body.weight ?? '',
+      rbs: body.rbs ?? '',
+      spo2: body.spo2 ?? '',
+      investigationFindings: body.investigationFindings ?? '',
       hasInsurance: body.hasInsurance ?? 'No',
       status: body.status ?? 'Confirmed',
       price: body.price ?? 0,
