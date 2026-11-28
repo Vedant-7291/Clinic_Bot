@@ -15,6 +15,7 @@ import {
 import { connectDB } from '@/lib/mongodb';
 import Appointment from '@/models/Appointments';
 import EditPatientButton from './edit-patient-button';
+import PatientMedicines from './patient-medicines';
 
 function Detail({ label, value }: { label: string; value: string | number | null | undefined }) {
   return (
@@ -230,6 +231,8 @@ export default async function PatientDetailPage({
               </div>
             </dl>
           </section>
+
+          <PatientMedicines patientId={id} />
         </div>
       </section>
     </main>

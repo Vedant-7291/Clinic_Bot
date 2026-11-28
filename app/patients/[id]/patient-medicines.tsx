@@ -1,0 +1,334 @@
+'use client';
+
+import { FormEvent, useEffect, useState } from 'react';
+import { Loader2, Pencil, Pill, Plus, X } from 'lucide-react';
+
+interface Medicine {
+  _id: string;
+  medicineName: string;
+  dosage: string;
+  frequency: string;
+  duration: string;
+  instructions: string;
+  createdAt: string;
+}
+
+interface MedicineFormData {
+  medicineName: string;
+  dosage: string;
+  frequency: string;
+  duration: string;
+  instructions: string;
+}
+
+const emptyMedicineForm: MedicineFormData = {
+  medicineName: '',
+  dosage: '',
+  frequency: '',
+  duration: '',
+  instructions: '',
+};
+
+function isMedicine(value: unknown): value is Medicine {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const medicine = value as Record<string, unknown>;
+  return ['_id', 'medicineName', 'dosage', 'frequency', 'duration', 'instructions', 'createdAt']
+    .every(field => typeof medicine[field] === 'string');
+}
+
+export default function PatientMedicines({ patientId }: { patientId: string }) {
+  const [medicines, setMedicines] = useState<Medicine[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [isOpen, setIsOpen] = useState(false);
+  const [editingMedicine, setEditingMedicine] = useState<Medicine | null>(null);
+  const [form, setForm] = useState(emptyMedicineForm);
+  const [formError, setFormError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadMedicines() {
+      try {
+        const response = await fetch(`/api/appointments/${encodeURIComponent(patientId)}/medicines`, {
+          cache: 'no-store',
+        });
+        const result: unknown = await response.json();
+        if (!response.ok) {
+          const message = result && typeof result === 'object' && 'error' in result
+            ? result.error
+            : 'Could not load medicines.';
+          throw new Error(typeof message === 'string' ? message : 'Could not load medicines.');
+        }
+        if (!Array.isArray(result) || !result.every(isMedicine)) {
+          throw new Error('Received an invalid medicines response.');
+        }
+        if (!cancelled) setMedicines(result);
+      } catch (error) {
+        if (!cancelled) {
+          setLoadError(error instanceof Error ? error.message : 'Could not load medicines.');
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    }
+
+    void loadMedicines();
+    return () => {
+      cancelled = true;
+    };
+  }, [patientId]);
+
+  function openAddForm() {
+    setEditingMedicine(null);
+    setForm(emptyMedicineForm);
+    setFormError('');
+    setIsOpen(true);
+  }
+
+  function openEditForm(medicine: Medicine) {
+    setEditingMedicine(medicine);
+    setForm({
+      medicineName: medicine.medicineName,
+      dosage: medicine.dosage,
+      frequency: medicine.frequency,
+      duration: medicine.duration,
+      instructions: medicine.instructions,
+    });
+    setFormError('');
+    setIsOpen(true);
+  }
+
+  async function saveMedicine(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormError('');
+    setIsSaving(true);
+
+    try {
+      const medicineUrl = `/api/appointments/${encodeURIComponent(patientId)}/medicines`;
+      const response = await fetch(
+        editingMedicine
+          ? `${medicineUrl}/${encodeURIComponent(editingMedicine._id)}`
+          : medicineUrl,
+        {
+          method: editingMedicine ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(form),
+        }
+      );
+      const result: unknown = await response.json();
+      if (!response.ok) {
+        const message = result && typeof result === 'object' && 'error' in result
+          ? result.error
+          : 'Could not save medicine changes.';
+        throw new Error(typeof message === 'string' ? message : 'Could not save medicine changes.');
+      }
+      if (!isMedicine(result)) throw new Error('Received an invalid medicine response.');
+
+      setMedicines(current => editingMedicine
+        ? current.map(medicine => medicine._id === result._id ? result : medicine)
+        : [result, ...current]);
+      setForm(emptyMedicineForm);
+      setEditingMedicine(null);
+      setIsOpen(false);
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'Could not save medicine changes.');
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  return (
+    <>
+      <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 lg:col-span-2">
+        <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-600/10">
+              <Pill className="h-5 w-5" />
+            </span>
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">Prescribed medicines</h2>
+              <p className="mt-0.5 text-sm text-slate-500">Medicines recorded for this patient</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={openAddForm}
+            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+          >
+            <Plus className="h-4 w-4" />
+            Add medicine
+          </button>
+        </div>
+
+        {isLoading ? (
+          <div className="flex items-center justify-center gap-2 py-8 text-sm text-slate-500">
+            <Loader2 className="h-4 w-4 animate-spin" /> Loading medicines...
+          </div>
+        ) : loadError ? (
+          <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+            {loadError}
+          </div>
+        ) : medicines.length ? (
+          <div className="grid gap-3 md:grid-cols-2">
+            {medicines.map(medicine => (
+              <article key={medicine._id} className="rounded-xl border border-slate-200 p-4">
+                <div className="flex items-start gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                    <Pill className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-semibold text-slate-900">{medicine.medicineName}</h3>
+                    <p className="mt-1 text-sm text-slate-600">
+                      {medicine.dosage} <span className="text-slate-300">·</span> {medicine.frequency}
+                      <span className="text-slate-300"> · </span>{medicine.duration}
+                    </p>
+                    {medicine.instructions && (
+                      <p className="mt-2 whitespace-pre-wrap text-sm leading-5 text-slate-500">
+                        {medicine.instructions}
+                      </p>
+                    )}
+                    <p className="mt-2 text-xs text-slate-400">
+                      Added {new Date(medicine.createdAt).toLocaleDateString()}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => openEditForm(medicine)}
+                      aria-label={`Edit ${medicine.medicineName}`}
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-indigo-600 transition hover:bg-indigo-50 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      Edit
+                    </button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center">
+            <Pill className="mx-auto h-6 w-6 text-slate-300" />
+            <p className="mt-2 text-sm font-medium text-slate-700">No medicines recorded yet</p>
+            <p className="mt-1 text-xs text-slate-500">Add a medicine to save it to this patient.</p>
+          </div>
+        )}
+      </section>
+
+      {isOpen && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-sm"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget && !isSaving) setIsOpen(false);
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="patient-medicine-dialog-title"
+            className="w-full max-w-xl rounded-2xl bg-white shadow-2xl ring-1 ring-slate-200"
+          >
+            <header className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+              <div>
+                <h2 id="patient-medicine-dialog-title" className="text-lg font-semibold text-slate-900">
+                  {editingMedicine ? 'Edit medicine' : 'Add medicine'}
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">Enter details as prescribed by the clinician.</p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close add medicine form"
+                disabled={isSaving}
+                onClick={() => setIsOpen(false)}
+                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </header>
+
+            <form onSubmit={saveMedicine} className="space-y-4 p-5">
+              {formError && (
+                <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+                  {formError}
+                </div>
+              )}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="text-sm font-medium text-slate-700">
+                  Medicine name *
+                  <input
+                    required
+                    maxLength={120}
+                    value={form.medicineName}
+                    onChange={event => setForm({ ...form, medicineName: event.target.value })}
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal text-slate-800 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10"
+                  />
+                </label>
+                <label className="text-sm font-medium text-slate-700">
+                  Dosage *
+                  <input
+                    required
+                    maxLength={120}
+                    value={form.dosage}
+                    onChange={event => setForm({ ...form, dosage: event.target.value })}
+                    placeholder="As prescribed"
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal text-slate-800 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10"
+                  />
+                </label>
+                <label className="text-sm font-medium text-slate-700">
+                  Frequency *
+                  <input
+                    required
+                    maxLength={120}
+                    value={form.frequency}
+                    onChange={event => setForm({ ...form, frequency: event.target.value })}
+                    placeholder="As prescribed"
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal text-slate-800 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10"
+                  />
+                </label>
+                <label className="text-sm font-medium text-slate-700">
+                  Duration *
+                  <input
+                    required
+                    maxLength={120}
+                    value={form.duration}
+                    onChange={event => setForm({ ...form, duration: event.target.value })}
+                    placeholder="As prescribed"
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal text-slate-800 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10"
+                  />
+                </label>
+                <label className="text-sm font-medium text-slate-700 sm:col-span-2">
+                  Instructions
+                  <textarea
+                    rows={3}
+                    maxLength={1000}
+                    value={form.instructions}
+                    onChange={event => setForm({ ...form, instructions: event.target.value })}
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal text-slate-800 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10"
+                  />
+                </label>
+              </div>
+              <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={() => setIsOpen(false)}
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                  {isSaving ? 'Saving...' : editingMedicine ? 'Save changes' : 'Save medicine'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+    </>
+  );
+}
