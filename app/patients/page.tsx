@@ -2,9 +2,10 @@
 
 import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import {
-  Filter, CheckCircle, Clock, User, Search, Loader2, Plus, X, Trash2, AlertTriangle,
-  Users, CalendarCheck,
+  Filter, CheckCircle, Clock, Search, Loader2, Plus, X, Trash2, AlertTriangle,
+  Users, Eye,
 } from 'lucide-react';
 import { DEPARTMENTS, SERVICE_CATALOG, getServiceByDepartment } from '@/lib/departments';
 
@@ -537,44 +538,20 @@ export default function PatientManagementPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-max text-sm">
+              <table className="w-full min-w-[720px] text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50/80">
-                    <th className="w-16 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">#</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Photo</th>
                     <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Patient</th>
                     <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Patient code</th>
                     <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Department</th>
                     <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Visit date</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Visit time</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Sex / Age</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Phone</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">History</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Known case of</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Sensitive to</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Past / personal history</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Temp (°C)</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">BP (mmHg)</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Weight (kg)</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">RBS (mg/dL)</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">SpO2 (%)</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Complaint & examination</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Investigation findings</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Remarks</th>
                     <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Status</th>
                     <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wider text-slate-500">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filteredPatients.map((p, i) => (
+                  {filteredPatients.map(p => (
                     <tr key={p.id} className="transition hover:bg-slate-50/60">
-                      <td className="px-4 py-3 text-slate-400">{i + 1}</td>
-                      <td className="px-4 py-3">
-                        {p.photoUrl ? (
-                          <Image src={p.photoUrl} alt={`${p.name} photo`} width={40} height={40}
-                            unoptimized className="h-10 w-10 rounded-full object-cover" />
-                        ) : <span className="text-slate-400">—</span>}
-                      </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2.5">
                           <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-indigo-50 text-xs font-semibold text-indigo-600 ring-1 ring-indigo-600/10">
@@ -586,21 +563,6 @@ export default function PatientManagementPage() {
                       <td className="px-4 py-3 text-slate-600">{p.patientCode || '—'}</td>
                       <td className="px-4 py-3 text-slate-600">{p.category || '—'}</td>
                       <td className="whitespace-nowrap px-4 py-3 text-slate-600">{p.date}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-slate-600">{p.time}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-slate-600">{[p.sex, p.age && `${p.age} yrs`].filter(Boolean).join(' / ') || '—'}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-slate-600">{p.phoneNumber || '—'}</td>
-                      <td title={p.history} className="max-w-[180px] truncate px-4 py-3 text-slate-600">{p.history || '—'}</td>
-                      <td title={p.knownCaseOf} className="max-w-[180px] truncate px-4 py-3 text-slate-600">{p.knownCaseOf || '—'}</td>
-                      <td title={p.sensitiveTo} className="max-w-[180px] truncate px-4 py-3 text-slate-600">{p.sensitiveTo || '—'}</td>
-                      <td title={p.pastPersonalHistory} className="max-w-[180px] truncate px-4 py-3 text-slate-600">{p.pastPersonalHistory || '—'}</td>
-                      <td className="px-4 py-3 text-slate-600">{p.temperature || '—'}</td>
-                      <td className="px-4 py-3 text-slate-600">{p.bloodPressure || '—'}</td>
-                      <td className="px-4 py-3 text-slate-600">{p.weight || '—'}</td>
-                      <td className="px-4 py-3 text-slate-600">{p.rbs || '—'}</td>
-                      <td className="px-4 py-3 text-slate-600">{p.spo2 || '—'}</td>
-                      <td title={p.symptoms} className="max-w-[220px] truncate px-4 py-3 text-slate-600">{p.symptoms || '—'}</td>
-                      <td title={p.investigationFindings} className="max-w-[220px] truncate px-4 py-3 text-slate-600">{p.investigationFindings || '—'}</td>
-                      <td title={p.remarks} className="max-w-[180px] truncate px-4 py-3 text-slate-600">{p.remarks || '—'}</td>
                       <td className="px-4 py-3">
                         {p.status === 'attended' ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-600/20">
@@ -613,11 +575,19 @@ export default function PatientManagementPage() {
                         )}
                       </td>
                       <td className="px-4 py-3 text-center">
-                        <button type="button" title="Delete appointment" disabled={deletingPatientId === p.id}
-                          onClick={() => { setDeleteError(''); setPatientToDelete(p); }}
-                          className="inline-flex items-center justify-center rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50">
-                          {deletingPatientId === p.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                        </button>
+                        <div className="inline-flex items-center gap-1">
+                          <Link href={`/patients/${encodeURIComponent(p.id)}`} title="View patient details"
+                            aria-label={`View ${p.name} details`}
+                            className="inline-flex items-center justify-center rounded-lg p-2 text-slate-400 transition hover:bg-indigo-50 hover:text-indigo-600">
+                            <Eye className="h-4 w-4" />
+                          </Link>
+                          <button type="button" title="Delete appointment" aria-label={`Delete ${p.name}`}
+                            disabled={deletingPatientId === p.id}
+                            onClick={() => { setDeleteError(''); setPatientToDelete(p); }}
+                            className="inline-flex items-center justify-center rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50">
+                            {deletingPatientId === p.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
