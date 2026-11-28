@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  CalendarDays,
   UserPlus,
   CalendarCheck,
   BarChart3,
@@ -23,7 +22,6 @@ const navItems = [
   { icon: FileText, label: 'Reports', href: '/reports' },
   { icon: IndianRupee, label: 'Price', href: '/price' },
   { icon: Package, label: 'Inventory', href: '/inventory' },
-  { icon: CalendarDays, label: 'Front Desk', href: '/receptionist' },
 ];
 
 export default function Sidebar() {
@@ -78,7 +76,7 @@ export default function Sidebar() {
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto p-3">
           <p className="px-3 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Menu
+            Administration
           </p>
           <ul className="space-y-1">
             {navItems.map((item) => {

@@ -1,16 +1,14 @@
 'use client';
 
-import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import PatientRegistrationForm, { type PatientRegistrationData } from '@/components/PatientRegistrationForm';
 import {
   Filter, CheckCircle, Clock, Search, Loader2, Plus, X, Trash2, AlertTriangle,
   Users, Eye, Pill,
 } from 'lucide-react';
-import { DEPARTMENTS, SERVICE_CATALOG, getServiceByDepartment } from '@/lib/departments';
-
-const photoMaxBytes = 2 * 1024 * 1024;
-const allowedPhotoTypes = ['image/jpeg', 'image/png', 'image/webp'];
+import { SERVICE_CATALOG, getServiceByDepartment } from '@/lib/departments';
 
 interface Appointment {
   _id: string;
@@ -40,32 +38,6 @@ interface Appointment {
   hasInsurance: 'Yes' | 'No';
   status: 'Confirmed' | 'Completed' | 'Cancelled';
   price: number;
-}
-
-interface PatientFormData {
-  patientName: string;
-  phoneNumber: string;
-  patientType: 'New Patient' | 'Returning Patient';
-  department: string;
-  preferredDate: string;
-  preferredTime: string;
-  symptoms: string;
-  photoDataUrl: string;
-  patientCode: string;
-  history: string;
-  sex: string;
-  age: string;
-  knownCaseOf: string;
-  sensitiveTo: string;
-  pastPersonalHistory: string;
-  remarks: string;
-  temperature: string;
-  bloodPressure: string;
-  weight: string;
-  rbs: string;
-  spo2: string;
-  investigationFindings: string;
-  hasInsurance: 'Yes' | 'No';
 }
 
 interface Patient {
@@ -126,20 +98,6 @@ function emptyMedicineForm(): MedicineFormData {
   };
 }
 
-function emptyPatientForm(): PatientFormData {
-  const today = new Date();
-  return {
-    patientName: '', phoneNumber: '', patientType: 'New Patient',
-    department: DEPARTMENTS[0].label,
-    preferredDate: `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`,
-    preferredTime: `${String(today.getHours()).padStart(2, '0')}:${String(today.getMinutes()).padStart(2, '0')}`,
-    symptoms: '', photoDataUrl: '', patientCode: '', history: '', sex: '', age: '',
-    knownCaseOf: '', sensitiveTo: '', pastPersonalHistory: '', remarks: '',
-    temperature: '', bloodPressure: '', weight: '', rbs: '', spo2: '',
-    investigationFindings: '', hasInsurance: 'No',
-  };
-}
-
 function toPatient(a: Appointment): Patient {
   const service = SERVICE_CATALOG.find(s => s.category === a.department);
   return {
@@ -178,10 +136,6 @@ export default function PatientManagementPage() {
   const [patientNumberQuery, setPatientNumberQuery] = useState('');
   const [showFilterDropdown, setShowFilterDropdown] = useState(false);
   const [showAddPatient, setShowAddPatient] = useState(false);
-  const [formData, setFormData] = useState<PatientFormData>(emptyPatientForm);
-  const [formError, setFormError] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
-  const [isReadingPhoto, setIsReadingPhoto] = useState(false);
   const [deletingPatientId, setDeletingPatientId] = useState<string | null>(null);
   const [patientToDelete, setPatientToDelete] = useState<Patient | null>(null);
   const [deleteError, setDeleteError] = useState('');
@@ -214,54 +168,26 @@ export default function PatientManagementPage() {
     return () => { cancelled = true; };
   }, []);
 
-  async function handleAddPatient(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setFormError(''); setIsSaving(true);
-    try {
-      const response = await fetch('/api/appointments', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...formData, price: getServiceByDepartment(formData.department)?.price ?? 0 }),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error ?? 'Could not add patient. Please try again.');
-      setPatients(cur => [toPatient(result as Appointment), ...cur]);
-      setShowAddPatient(false); setFormData(emptyPatientForm());
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Could not add patient. Please try again.');
-    } finally { setIsSaving(false); }
-  }
-
-  function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.currentTarget.files?.[0];
-    if (!file) return;
-    if (!allowedPhotoTypes.includes(file.type)) {
-      setFormError('Choose a JPG, PNG, or WebP photo.');
-      event.currentTarget.value = '';
-      return;
+  async function createPatient(data: PatientRegistrationData) {
+    const response = await fetch('/api/appointments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...data,
+        price: getServiceByDepartment(data.department)?.price ?? 0,
+      }),
+    });
+    const result: unknown = await response.json();
+    if (!response.ok) {
+      const message = result && typeof result === 'object' && 'error' in result
+        ? result.error
+        : 'Could not add patient. Please try again.';
+      throw new Error(typeof message === 'string' ? message : 'Could not add patient. Please try again.');
     }
-    if (file.size > photoMaxBytes) {
-      setFormError('Photo must be 2 MB or smaller.');
-      event.currentTarget.value = '';
-      return;
+    if (!result || typeof result !== 'object' || !('_id' in result)) {
+      throw new Error('Received an invalid patient response.');
     }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      const photoDataUrl = reader.result;
-      if (typeof photoDataUrl === 'string') {
-        setFormData(current => ({ ...current, photoDataUrl }));
-        setFormError('');
-      } else {
-        setFormError('Could not read the selected photo. Please try another file.');
-      }
-      setIsReadingPhoto(false);
-    };
-    reader.onerror = () => {
-      setFormError('Could not read the selected photo. Please try another file.');
-      setIsReadingPhoto(false);
-    };
-    setIsReadingPhoto(true);
-    reader.readAsDataURL(file);
+    setPatients(current => [toPatient(result as Appointment), ...current]);
   }
 
   async function confirmDeletePatient() {
@@ -373,7 +299,7 @@ export default function PatientManagementPage() {
           <h1 className="text-2xl lg:text-3xl font-semibold tracking-tight text-slate-900">Patient Management</h1>
           <p className="mt-1 text-sm text-slate-500">Track and manage patient appointments by department</p>
         </div>
-        <button type="button" onClick={() => { setFormError(''); setShowAddPatient(true); }}
+        <button type="button" onClick={() => setShowAddPatient(true)}
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
           <Plus className="h-4 w-4" /> Add Patient
         </button>
@@ -589,166 +515,11 @@ export default function PatientManagementPage() {
         </div>
       )}
 
-      {/* Add Patient Modal */}
       {showAddPatient && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/30 p-4 backdrop-blur-sm"
-          onMouseDown={e => { if (e.target === e.currentTarget && !isSaving) setShowAddPatient(false); }}>
-          <div role="dialog" aria-modal="true" className="max-h-[90vh] w-full max-w-6xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white/95 px-5 py-4 backdrop-blur">
-              <div>
-                <h2 className="text-lg font-semibold text-slate-900">Add Patient</h2>
-                <p className="mt-0.5 text-sm text-slate-500">Enter patient and appointment details.</p>
-              </div>
-              <button type="button" disabled={isSaving} onClick={() => setShowAddPatient(false)}
-                className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"><X className="h-5 w-5" /></button>
-            </div>
-            <form onSubmit={handleAddPatient} className="space-y-3 p-4 sm:p-5 [&_input]:py-1.5 [&_select]:py-1.5 [&_textarea]:py-1.5">
-              {formError && <div role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700 ring-1 ring-rose-200">{formError}</div>}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <label className="text-sm font-medium text-slate-700">Phone number *
-                  <input required type="tel" inputMode="numeric" pattern="[0-9]{10}" minLength={10} maxLength={10} autoComplete="tel"
-                    placeholder="10-digit number" value={formData.phoneNumber}
-                    onChange={e => setFormData({ ...formData, phoneNumber: e.target.value.replace(/\D/g, '') })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
-                  <span className="mt-1 block text-xs font-normal text-slate-500">Enter exactly 10 digits.</span>
-                </label>
-                <label className="text-sm font-medium text-slate-700 sm:col-span-2 xl:col-span-4">Patient photo
-                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhotoChange}
-                    className="mt-1 block w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-indigo-700" />
-                  <span className="mt-1 block text-xs font-normal text-slate-500">JPG, PNG, or WebP; maximum 2 MB.</span>
-                  {formData.photoDataUrl && <Image src={formData.photoDataUrl} alt="Patient photo preview" width={80} height={80} unoptimized className="mt-3 h-20 w-20 rounded-xl object-cover ring-1 ring-slate-200" />}
-                </label>
-                <label className="text-sm font-medium text-slate-700">Visit date *
-                  <input required type="date" value={formData.preferredDate}
-                    onChange={e => setFormData({ ...formData, preferredDate: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
-                </label>
-                <label className="text-sm font-medium text-slate-700">Visit time *
-                  <input required type="time" value={formData.preferredTime}
-                    onChange={e => setFormData({ ...formData, preferredTime: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
-                </label>
-                <label className="text-sm font-medium text-slate-700">Patient code
-                  <input maxLength={60} value={formData.patientCode}
-                    onChange={e => setFormData({ ...formData, patientCode: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
-                </label>
-                <label className="text-sm font-medium text-slate-700">Patient name *
-                  <input required maxLength={120} autoComplete="name" value={formData.patientName}
-                    onChange={e => setFormData({ ...formData, patientName: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
-                </label>
-                <label className="text-sm font-medium text-slate-700">Department name *
-                  <select required value={formData.department}
-                    onChange={e => setFormData({ ...formData, department: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10">
-                    {DEPARTMENTS.map(d => <option key={d.id} value={d.label}>{d.label}</option>)}
-                  </select>
-                </label>
-                <label className="text-sm font-medium text-slate-700">History
-                  <textarea maxLength={2000} rows={2} value={formData.history}
-                    onChange={e => setFormData({ ...formData, history: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
-                </label>
-                <label className="text-sm font-medium text-slate-700">Sex
-                  <select value={formData.sex}
-                    onChange={e => setFormData({ ...formData, sex: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10">
-                    <option value="">Select sex</option><option>Female</option><option>Male</option><option>Other</option><option>Prefer not to say</option>
-                  </select>
-                </label>
-                <label className="text-sm font-medium text-slate-700">Age
-                  <input type="number" min="0" max="130" step="1" value={formData.age}
-                    onChange={e => setFormData({ ...formData, age: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
-                </label>
-                <label className="text-sm font-medium text-slate-700 sm:col-span-2 xl:col-span-4">Known case of
-                  <textarea maxLength={2000} rows={2} value={formData.knownCaseOf}
-                    onChange={e => setFormData({ ...formData, knownCaseOf: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
-                </label>
-                <label className="text-sm font-medium text-slate-700 sm:col-span-2 xl:col-span-4">Sensitive to
-                  <textarea maxLength={2000} rows={2} value={formData.sensitiveTo}
-                    onChange={e => setFormData({ ...formData, sensitiveTo: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
-                </label>
-                <label className="text-sm font-medium text-slate-700 sm:col-span-2 xl:col-span-4">Past/personal history
-                  <textarea maxLength={2000} rows={2} value={formData.pastPersonalHistory}
-                    onChange={e => setFormData({ ...formData, pastPersonalHistory: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
-                </label>
-                <div className="sm:col-span-2 xl:col-span-4">
-                  <h3 className="text-sm font-semibold text-slate-800">Examination & appearance</h3>
-                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-                    <label className="text-sm font-medium text-slate-700">Temperature (°C)
-                      <input type="number" step="0.1" value={formData.temperature}
-                        onChange={e => setFormData({ ...formData, temperature: e.target.value })}
-                        className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
-                    </label>
-                    <label className="text-sm font-medium text-slate-700">BP (mmHg)
-                      <input maxLength={20} placeholder="e.g. 120/80" value={formData.bloodPressure}
-                        onChange={e => setFormData({ ...formData, bloodPressure: e.target.value })}
-                        className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
-                    </label>
-                    <label className="text-sm font-medium text-slate-700">Weight (kg)
-                      <input type="number" min="0" step="0.1" value={formData.weight}
-                        onChange={e => setFormData({ ...formData, weight: e.target.value })}
-                        className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
-                    </label>
-                    <label className="text-sm font-medium text-slate-700">RBS (mg/dL)
-                      <input type="number" min="0" step="1" value={formData.rbs}
-                        onChange={e => setFormData({ ...formData, rbs: e.target.value })}
-                        className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
-                    </label>
-                    <label className="text-sm font-medium text-slate-700">SpO2 (%)
-                      <input type="number" min="0" max="100" step="1" value={formData.spo2}
-                        onChange={e => setFormData({ ...formData, spo2: e.target.value })}
-                        className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
-                    </label>
-                  </div>
-                </div>
-                <label className="text-sm font-medium text-slate-700 sm:col-span-2 xl:col-span-4">Complaint & on examination *
-                  <textarea required maxLength={1000} rows={3} value={formData.symptoms}
-                    onChange={e => setFormData({ ...formData, symptoms: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
-                </label>
-                <label className="text-sm font-medium text-slate-700 sm:col-span-2 xl:col-span-4">Investigation findings
-                  <textarea maxLength={3000} rows={3} value={formData.investigationFindings}
-                    onChange={e => setFormData({ ...formData, investigationFindings: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
-                </label>
-                <label className="text-sm font-medium text-slate-700 sm:col-span-2 xl:col-span-4">Remarks
-                  <textarea maxLength={2000} rows={2} value={formData.remarks}
-                    onChange={e => setFormData({ ...formData, remarks: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
-                </label>
-                <label className="text-sm font-medium text-slate-700">Patient type *
-                  <select required value={formData.patientType}
-                    onChange={e => setFormData({ ...formData, patientType: e.target.value as PatientFormData['patientType'] })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10">
-                    <option>New Patient</option><option>Returning Patient</option>
-                  </select>
-                </label>
-                <label className="text-sm font-medium text-slate-700">Insurance *
-                  <select required value={formData.hasInsurance}
-                    onChange={e => setFormData({ ...formData, hasInsurance: e.target.value as PatientFormData['hasInsurance'] })}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10">
-                    <option value="No">No insurance</option><option value="Yes">Insured</option>
-                  </select>
-                </label>
-              </div>
-              <div className="flex justify-end gap-3 pt-2">
-                <button type="button" disabled={isSaving} onClick={() => setShowAddPatient(false)}
-                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">Cancel</button>
-                <button type="submit" disabled={isSaving || isReadingPhoto}
-                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60">
-                  {(isSaving || isReadingPhoto) && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {isReadingPhoto ? 'Reading photo...' : isSaving ? 'Saving...' : 'Save Patient'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <PatientRegistrationForm
+          onClose={() => setShowAddPatient(false)}
+          onCreate={createPatient}
+        />
       )}
 
       {/* KPI Cards */}
@@ -849,19 +620,24 @@ export default function PatientManagementPage() {
                     <tr key={p.id} className="transition hover:bg-slate-50/60">
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2.5">
-                          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-indigo-50 text-xs font-semibold text-indigo-600 ring-1 ring-indigo-600/10">
-                            {p.photoUrl ? (
-                              <Image
-                                src={p.photoUrl}
-                                alt={`${p.name} photo`}
-                                width={32}
-                                height={32}
-                                unoptimized
-                                className="h-8 w-8 rounded-full object-cover"
-                              />
-                            ) : (
-                              p.name.split(' ').map(n => n[0]).join('').slice(0, 2)
-                            )}
+                          <div className="flex flex-shrink-0 flex-col items-center gap-1">
+                            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-50 text-xs font-semibold text-indigo-600 ring-1 ring-indigo-600/10">
+                              {p.photoUrl ? (
+                                <Image
+                                  src={p.photoUrl}
+                                  alt={`${p.name} photo`}
+                                  width={32}
+                                  height={32}
+                                  unoptimized
+                                  className="h-8 w-8 rounded-full object-cover"
+                                />
+                              ) : (
+                                p.name.split(' ').map(n => n[0]).join('').slice(0, 2)
+                              )}
+                            </div>
+                            <span className="whitespace-nowrap text-[10px] leading-3 text-slate-500">
+                              {p.phoneNumber || '—'}
+                            </span>
                           </div>
                           <span className="truncate font-medium text-slate-900">{p.name}</span>
                         </div>
