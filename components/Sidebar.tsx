@@ -2,28 +2,27 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { 
-  CalendarDays, 
-  Users, 
-  UserPlus, 
-  CalendarCheck, 
-  BarChart3, 
-  FileText, 
+import {
+  CalendarDays,
+  UserPlus,
+  CalendarCheck,
+  BarChart3,
+  FileText,
   IndianRupee,
   Stethoscope,
   Menu,
   X,
+  Package,
 } from 'lucide-react';
 import { useState } from 'react';
 
 const navItems = [
   { icon: BarChart3, label: 'Statistics', href: '/' },
-  { icon: Users, label: 'Employees', href: '/employees' },
   { icon: UserPlus, label: 'Patients', href: '/patients' },
   { icon: CalendarCheck, label: 'Scheduled Visits', href: '/visits' },
   { icon: FileText, label: 'Reports', href: '/reports' },
   { icon: IndianRupee, label: 'Price', href: '/price' },
-  { icon: FileText, label: 'Inventory', href: '/inventory' },
+  { icon: Package, label: 'Inventory', href: '/inventory' },
   { icon: CalendarDays, label: 'Front Desk', href: '/receptionist' },
 ];
 
@@ -36,72 +35,97 @@ export default function Sidebar() {
       {/* Mobile menu button */}
       <button
         onClick={() => setIsMobileOpen(!isMobileOpen)}
-        className="lg:hidden fixed top-4 left-4 z-50 p-2 bg-[#0A1628] text-white rounded-lg shadow-lg"
+        aria-label={isMobileOpen ? 'Close menu' : 'Open menu'}
+        className="fixed left-4 top-4 z-50 rounded-xl border border-slate-200 bg-white p-2 text-slate-700 shadow-sm transition hover:bg-slate-50 lg:hidden"
       >
-        {isMobileOpen ? <X size={24} /> : <Menu size={24} />}
+        {isMobileOpen ? <X size={22} /> : <Menu size={22} />}
       </button>
 
       {/* Overlay */}
       {isMobileOpen && (
         <div
-          className="lg:hidden fixed inset-0 bg-black/50 z-40"
+          className="fixed inset-0 z-40 bg-slate-900/30 backdrop-blur-sm lg:hidden"
           onClick={() => setIsMobileOpen(false)}
         />
       )}
 
       {/* Sidebar */}
-      <div className={`
-        fixed lg:static inset-y-0 left-0 z-40
-        w-64 bg-[#0A1628] text-white
-        transform transition-transform duration-300 ease-in-out
-        ${isMobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
-        flex flex-col shadow-2xl
-      `}>
+      <aside
+        className={`
+          fixed inset-y-0 left-0 z-40 w-64
+          flex flex-col
+          border-r border-slate-200/70 bg-white shadow-sm
+          transition-transform duration-300 ease-in-out
+          lg:static lg:translate-x-0
+          ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'}
+        `}
+      >
         {/* Brand */}
-        <div className="p-6 border-b border-[#1A3A5C]">
+        <div className="border-b border-slate-100 p-5">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-[#1A3A5C] rounded-lg flex items-center justify-center">
-              <Stethoscope size={24} className="text-[#3B82F6]" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-600/10">
+              <Stethoscope size={22} />
             </div>
             <div>
-              <h1 className="text-xl font-bold tracking-tight">Clinic CRM</h1>
-              <p className="text-xs text-[#94A3B8]">Medical Management</p>
+              <h1 className="text-base font-semibold tracking-tight text-slate-900">
+                Clinic CRM
+              </h1>
+              <p className="text-xs text-slate-500">Medical Management</p>
             </div>
           </div>
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto py-4 px-3">
-          {navItems.map((item) => {
-            const isActive = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setIsMobileOpen(false)}
-                className={`
-                  flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200
-                  ${isActive 
-                    ? 'bg-[#1A3A5C] text-white shadow-lg' 
-                    : 'text-[#94A3B8] hover:bg-[#1A3A5C] hover:text-white'
-                  }
-                `}
-              >
-                <item.icon size={20} className={isActive ? 'text-[#3B82F6]' : ''} />
-                <span className="font-medium text-sm">{item.label}</span>
-                {isActive && (
-                  <div className="ml-auto w-1 h-8 bg-[#3B82F6] rounded-full" />
-                )}
-              </Link>
-            );
-          })}
+        <nav className="flex-1 overflow-y-auto p-3">
+          <p className="px-3 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            Menu
+          </p>
+          <ul className="space-y-1">
+            {navItems.map((item) => {
+              const isActive = pathname === item.href;
+              const Icon = item.icon;
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    onClick={() => setIsMobileOpen(false)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`
+                      group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium
+                      transition-colors duration-150
+                      ${isActive
+                        ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-600/10'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                      }
+                    `}
+                  >
+                    <Icon
+                      size={18}
+                      className={
+                        isActive
+                          ? 'text-indigo-600'
+                          : 'text-slate-400 group-hover:text-slate-600'
+                      }
+                    />
+                    <span className="flex-1">{item.label}</span>
+                    {isActive && (
+                      <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" aria-hidden="true" />
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         </nav>
 
         {/* Footer */}
-        <div className="p-4 border-t border-[#1A3A5C]">
-          <p className="text-xs text-[#94A3B8]">Public demo · no sign-in</p>
+        <div className="border-t border-slate-100 p-4">
+          <div className="rounded-xl bg-slate-50 px-3 py-2.5">
+            <p className="text-xs font-medium text-slate-600">Public demo</p>
+            <p className="text-[11px] text-slate-400">No sign-in required</p>
+          </div>
         </div>
-      </div>
+      </aside>
     </>
   );
 }

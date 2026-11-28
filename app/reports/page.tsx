@@ -2,63 +2,27 @@
 
 import { useEffect, useState } from 'react';
 import {
-  FileText,
-  Download,
-  Calendar,
-  Filter,
-  MessageCircle,
-  Users,
-  ShieldCheck,
-  Loader2,
+  FileText, Download, Calendar, Filter, MessageCircle, Users, ShieldCheck, Loader2,
 } from 'lucide-react';
 
-// ============================================
-// The report *list* below is still a static catalog of downloadable report
-// types (generating actual PDFs/CSVs is a separate build-out). The quick
-// stats strip, however, is now live — pulled from /api/reports/stats,
-// which aggregates real bookings out of MongoDB.
-// ============================================
 const reports = [
-  {
-    id: '1',
-    title: 'WhatsApp Booking Report',
-    description: 'Every appointment booked through the bot, with patient type and status',
-    date: '2026-08-29',
-    type: 'Bookings',
-    downloads: 45,
-  },
-  {
-    id: '2',
-    title: 'Department Demand Report',
-    description: 'Which departments patients are requesting most via WhatsApp',
-    date: '2026-08-25',
-    type: 'Bookings',
-    downloads: 32,
-  },
-  {
-    id: '3',
-    title: 'Insurance Coverage Report',
-    description: 'Share of bookings made with vs. without insurance, by department',
-    date: '2026-08-22',
-    type: 'Insurance',
-    downloads: 28,
-  },
-  {
-    id: '4',
-    title: 'Monthly Revenue Report',
-    description: 'Detailed breakdown of revenue by department',
-    date: '2026-08-01',
-    type: 'Financial',
-    downloads: 19,
-  },
+  { id: '1', title: 'WhatsApp Booking Report', description: 'Every appointment booked through the bot, with patient type and status', date: '2026-08-29', type: 'Bookings', downloads: 45 },
+  { id: '2', title: 'Department Demand Report', description: 'Which departments patients are requesting most via WhatsApp', date: '2026-08-25', type: 'Bookings', downloads: 32 },
+  { id: '3', title: 'Insurance Coverage Report', description: 'Share of bookings made with vs. without insurance, by department', date: '2026-08-22', type: 'Insurance', downloads: 28 },
+  { id: '4', title: 'Monthly Revenue Report', description: 'Detailed breakdown of revenue by department', date: '2026-08-01', type: 'Financial', downloads: 19 },
 ];
 
 const reportTypes = ['All Types', 'Bookings', 'Insurance', 'Financial'];
 
-interface Stats {
-  totalBookings: number;
-  newPatients30d: number;
-  insuredPercent: number;
+interface Stats { totalBookings: number; newPatients30d: number; insuredPercent: number; }
+
+function typeStyle(type: string) {
+  switch (type) {
+    case 'Bookings': return 'bg-indigo-50 text-indigo-700 ring-indigo-600/10';
+    case 'Insurance': return 'bg-sky-50 text-sky-700 ring-sky-600/10';
+    case 'Financial': return 'bg-emerald-50 text-emerald-700 ring-emerald-600/10';
+    default: return 'bg-slate-100 text-slate-600 ring-slate-500/10';
+  }
 }
 
 export default function ReportsPage() {
@@ -74,68 +38,44 @@ export default function ReportsPage() {
         if (!res.ok) throw new Error('Failed to load stats');
         const data: Stats = await res.json();
         if (!cancelled) setStats(data);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        if (!cancelled) setIsLoadingStats(false);
-      }
+      } catch (err) { console.error(err); }
+      finally { if (!cancelled) setIsLoadingStats(false); }
     }
     loadStats();
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, []);
 
   const quickStats = [
-    {
-      label: 'Bookings via WhatsApp',
-      value: stats?.totalBookings ?? '—',
-      icon: MessageCircle,
-    },
-    {
-      label: 'New Patients (30d)',
-      value: stats?.newPatients30d ?? '—',
-      icon: Users,
-    },
-    {
-      label: 'Insured Bookings',
-      value: stats ? `${stats.insuredPercent}%` : '—',
-      icon: ShieldCheck,
-    },
+    { label: 'Bookings via WhatsApp', value: stats?.totalBookings ?? '—', icon: MessageCircle, tint: 'bg-indigo-50 text-indigo-600 ring-indigo-600/10' },
+    { label: 'New Patients (30d)', value: stats?.newPatients30d ?? '—', icon: Users, tint: 'bg-sky-50 text-sky-600 ring-sky-600/10' },
+    { label: 'Insured Bookings', value: stats ? `${stats.insuredPercent}%` : '—', icon: ShieldCheck, tint: 'bg-emerald-50 text-emerald-600 ring-emerald-600/10' },
   ];
 
-  const filteredReports =
-    typeFilter === 'All Types' ? reports : reports.filter((r) => r.type === typeFilter);
+  const filteredReports = typeFilter === 'All Types' ? reports : reports.filter(r => r.type === typeFilter);
 
   return (
     <div className="p-6 lg:p-8 max-w-7xl mx-auto">
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between mb-6">
+      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h1 className="text-2xl lg:text-3xl font-bold text-[#0A1628]">Reports</h1>
-          <p className="text-gray-500 text-sm mt-1">Generate and manage clinic reports</p>
+          <h1 className="text-2xl lg:text-3xl font-semibold tracking-tight text-slate-900">Reports</h1>
+          <p className="mt-1 text-sm text-slate-500">Generate and manage clinic reports</p>
         </div>
-        <button className="mt-4 lg:mt-0 btn-accent flex items-center gap-2">
-          <FileText size={18} />
-          Generate Report
+        <button className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
+          <FileText size={18} /> Generate Report
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-        {quickStats.map((stat) => {
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {quickStats.map(stat => {
           const Icon = stat.icon;
           return (
-            <div key={stat.label} className="card p-4">
-              <div className="flex items-center justify-between">
+            <div key={stat.label} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200/70 shadow-sm">
+              <div className="flex items-center gap-3">
+                <div className={`flex h-10 w-10 items-center justify-center rounded-xl ring-1 ${stat.tint}`}><Icon size={18} /></div>
                 <div>
-                  <div className="flex items-center gap-2 text-gray-500 text-sm mb-1">
-                    <Icon size={14} />
-                    {stat.label}
-                  </div>
-                  {isLoadingStats ? (
-                    <Loader2 className="w-5 h-5 animate-spin text-gray-400" />
-                  ) : (
-                    <p className="text-2xl font-bold text-[#0A1628]">{stat.value}</p>
-                  )}
+                  <p className="text-xs font-medium uppercase tracking-wider text-slate-500">{stat.label}</p>
+                  {isLoadingStats ? <Loader2 className="mt-1 h-5 w-5 animate-spin text-slate-300" />
+                    : <p className="text-2xl font-semibold text-slate-900">{stat.value}</p>}
                 </div>
               </div>
             </div>
@@ -143,76 +83,58 @@ export default function ReportsPage() {
         })}
       </div>
 
-      <div className="card overflow-hidden">
-        <div className="p-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <Filter size={18} className="text-gray-400" />
-            <select
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
-              className="px-3 py-1 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3A5C]"
-            >
-              {reportTypes.map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
-            <div className="flex items-center gap-2">
-              <Calendar size={18} className="text-gray-400" />
-              <input
-                type="date"
-                className="px-3 py-1 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1A3A5C]"
-              />
+      <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200/70 shadow-sm">
+        <div className="flex flex-col gap-4 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5">
+              <Filter size={15} className="text-slate-400" />
+              <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)}
+                className="bg-transparent text-sm text-slate-700 focus:outline-none">
+                {reportTypes.map(t => <option key={t}>{t}</option>)}
+              </select>
+            </div>
+            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5">
+              <Calendar size={15} className="text-slate-400" />
+              <input type="date" className="bg-transparent text-sm text-slate-700 focus:outline-none" />
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <button className="btn-secondary text-sm flex items-center gap-2">
-              <Download size={16} />
-              Export All
-            </button>
-          </div>
+          <button className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-medium text-indigo-700 transition hover:bg-indigo-100">
+            <Download size={16} /> Export All
+          </button>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full">
+          <table className="w-full text-sm">
             <thead>
-              <tr className="bg-gray-50">
-                <th className="table-header text-left">Report</th>
-                <th className="table-header text-center hidden md:table-cell">Type</th>
-                <th className="table-header text-center hidden lg:table-cell">Date</th>
-                <th className="table-header text-center hidden sm:table-cell">Downloads</th>
-                <th className="table-header text-center">Action</th>
+              <tr className="border-b border-slate-200 bg-slate-50/80">
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Report</th>
+                <th className="hidden px-4 py-3 text-center text-xs font-semibold uppercase tracking-wider text-slate-500 md:table-cell">Type</th>
+                <th className="hidden px-4 py-3 text-center text-xs font-semibold uppercase tracking-wider text-slate-500 lg:table-cell">Date</th>
+                <th className="hidden px-4 py-3 text-center text-xs font-semibold uppercase tracking-wider text-slate-500 sm:table-cell">Downloads</th>
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wider text-slate-500">Action</th>
               </tr>
             </thead>
-            <tbody>
-              {filteredReports.map((report) => (
-                <tr key={report.id} className="hover:bg-gray-50 transition-colors">
-                  <td className="table-cell">
-                    <div>
-                      <p className="font-medium text-[#0A1628]">{report.title}</p>
-                      <p className="text-xs text-gray-500">{report.description}</p>
-                    </div>
+            <tbody className="divide-y divide-slate-100">
+              {filteredReports.map(r => (
+                <tr key={r.id} className="transition hover:bg-slate-50/60">
+                  <td className="px-4 py-3.5">
+                    <p className="font-medium text-slate-900">{r.title}</p>
+                    <p className="text-xs text-slate-500">{r.description}</p>
                   </td>
-                  <td className="table-cell text-center hidden md:table-cell">
-                    <span className="px-2 py-1 bg-[#0A1628] text-white text-xs rounded-lg">
-                      {report.type}
-                    </span>
+                  <td className="hidden px-4 py-3.5 text-center md:table-cell">
+                    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ${typeStyle(r.type)}`}>{r.type}</span>
                   </td>
-                  <td className="table-cell text-center hidden lg:table-cell">{report.date}</td>
-                  <td className="table-cell text-center hidden sm:table-cell">{report.downloads}</td>
-                  <td className="table-cell text-center">
-                    <button className="p-2 bg-[#1A3A5C] text-white rounded-lg hover:bg-[#2A5A8C] transition-colors inline-flex items-center gap-1">
-                      <Download size={16} />
-                      <span className="text-xs hidden sm:inline">Download</span>
+                  <td className="hidden px-4 py-3.5 text-center text-slate-600 lg:table-cell">{r.date}</td>
+                  <td className="hidden px-4 py-3.5 text-center text-slate-600 sm:table-cell">{r.downloads}</td>
+                  <td className="px-4 py-3.5 text-center">
+                    <button className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 ring-1 ring-indigo-600/10 transition hover:bg-indigo-100">
+                      <Download size={14} /> <span className="hidden sm:inline">Download</span>
                     </button>
                   </td>
                 </tr>
               ))}
               {filteredReports.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="text-center py-12 text-gray-500">
-                    No reports under {typeFilter}.
-                  </td>
-                </tr>
+                <tr><td colSpan={5} className="py-12 text-center text-slate-500">No reports under {typeFilter}.</td></tr>
               )}
             </tbody>
           </table>

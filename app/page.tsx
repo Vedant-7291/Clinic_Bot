@@ -1,13 +1,16 @@
 'use client';
 
-import { 
-  TrendingUp, 
-  Users, 
-  CalendarCheck, 
+import {
+  TrendingUp,
+  Users,
+  CalendarCheck,
   XCircle,
   IndianRupee,
   Activity,
-  PieChart as PieChartIcon
+  PieChart as PieChartIcon,
+  Star,
+  Timer,
+  ArrowDownRight,
 } from 'lucide-react';
 import {
   LineChart,
@@ -20,7 +23,7 @@ import {
   PieChart,
   Pie,
   Cell,
-  Legend
+  Legend,
 } from 'recharts';
 
 const monthlyData = [
@@ -40,7 +43,8 @@ const patientData = [
   { name: 'Others', value: 5 },
 ];
 
-const COLORS = ['#1A3A5C', '#2A5A8C', '#3B82F6', '#60A5FA', '#93C5FD'];
+// Light-friendly indigo / sky / emerald family
+const COLORS = ['#4F6BED', '#60A5FA', '#34D399', '#FBBF24', '#CBD5E1'];
 
 const statsCards = [
   {
@@ -48,55 +52,83 @@ const statsCards = [
     value: '₹264,000',
     change: '+12.5%',
     icon: IndianRupee,
-    color: 'bg-blue-50 text-blue-600',
+    tint: 'bg-indigo-50 text-indigo-600 ring-indigo-600/10',
   },
   {
     title: 'New Patients',
     value: '1,247',
     change: '+8.3%',
     icon: Users,
-    color: 'bg-green-50 text-green-600',
+    tint: 'bg-emerald-50 text-emerald-600 ring-emerald-600/10',
   },
   {
     title: 'Total Appointments',
     value: '835',
     change: '+5.7%',
     icon: CalendarCheck,
-    color: 'bg-purple-50 text-purple-600',
+    tint: 'bg-sky-50 text-sky-600 ring-sky-600/10',
   },
   {
     title: 'Cancellations',
     value: '42',
     change: '-2.1%',
     icon: XCircle,
-    color: 'bg-red-50 text-red-600',
+    tint: 'bg-rose-50 text-rose-600 ring-rose-600/10',
   },
 ];
+
+const tooltipStyle = {
+  backgroundColor: 'white',
+  border: '1px solid #E2E8F0',
+  borderRadius: '12px',
+  boxShadow: '0 8px 24px -6px rgba(15, 23, 42, 0.12)',
+  fontSize: '12px',
+  padding: '8px 12px',
+} as const;
 
 export default function StatisticsPage() {
   return (
     <div className="p-6 lg:p-8 max-w-7xl mx-auto">
+      {/* Header */}
       <div className="mb-6">
-        <h1 className="text-2xl lg:text-3xl font-bold text-[#0A1628]">Statistics</h1>
-        <p className="text-gray-500 text-sm mt-1">Overview of your clinic's performance metrics</p>
+        <h1 className="text-2xl lg:text-3xl font-semibold tracking-tight text-slate-900">
+          Statistics
+        </h1>
+        <p className="mt-1 text-sm text-slate-500">
+          Overview of your clinic&apos;s performance metrics
+        </p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 mb-6">
+      {/* KPI Cards */}
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {statsCards.map((stat) => {
           const Icon = stat.icon;
           const isPositive = stat.change.startsWith('+');
           return (
-            <div key={stat.title} className="card p-6">
+            <div
+              key={stat.title}
+              className="rounded-2xl bg-white p-5 ring-1 ring-slate-200/70 shadow-sm transition hover:shadow-md"
+            >
               <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-sm text-gray-500">{stat.title}</p>
-                  <p className="text-2xl font-bold text-[#0A1628] mt-1">{stat.value}</p>
-                  <span className={`text-xs font-medium ${isPositive ? 'text-green-600' : 'text-red-600'}`}>
+                <div className="min-w-0">
+                  <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                    {stat.title}
+                  </p>
+                  <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
+                    {stat.value}
+                  </p>
+                  <span
+                    className={`mt-1 inline-flex items-center gap-1 text-xs font-medium ${
+                      isPositive ? 'text-emerald-600' : 'text-rose-600'
+                    }`}
+                  >
                     {stat.change} from last month
                   </span>
                 </div>
-                <div className={`p-3 rounded-lg ${stat.color}`}>
-                  <Icon size={24} />
+                <div
+                  className={`flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl ring-1 ${stat.tint}`}
+                >
+                  <Icon size={20} />
                 </div>
               </div>
             </div>
@@ -104,63 +136,86 @@ export default function StatisticsPage() {
         })}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="card p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-[#0A1628]">Revenue & Appointments</h2>
+      {/* Charts row */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {/* Line chart */}
+        <div className="rounded-2xl bg-white p-6 ring-1 ring-slate-200/70 shadow-sm">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-base font-semibold text-slate-900">
+              Revenue &amp; Appointments
+            </h2>
             <div className="flex items-center gap-4 text-xs">
-              <div className="flex items-center gap-1">
-                <div className="w-3 h-0.5 bg-[#1A3A5C]" />
-                <span className="text-gray-500">Revenue</span>
+              <div className="flex items-center gap-1.5">
+                <span className="h-0.5 w-3 rounded-full bg-indigo-500" />
+                <span className="text-slate-500">Revenue</span>
               </div>
-              <div className="flex items-center gap-1">
-                <div className="w-3 h-0.5 bg-[#3B82F6]" />
-                <span className="text-gray-500">Appointments</span>
+              <div className="flex items-center gap-1.5">
+                <span className="h-0.5 w-3 rounded-full bg-sky-400" />
+                <span className="text-slate-500">Appointments</span>
               </div>
             </div>
           </div>
           <div className="h-80">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={monthlyData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                <XAxis dataKey="month" stroke="#94A3B8" fontSize={12} />
-                <YAxis yAxisId="left" stroke="#94A3B8" fontSize={12} />
-                <YAxis yAxisId="right" orientation="right" stroke="#94A3B8" fontSize={12} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: 'white',
-                    border: '1px solid #e5e7eb',
-                    borderRadius: '8px',
-                    boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
-                  }}
+                <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
+                <XAxis
+                  dataKey="month"
+                  stroke="#94A3B8"
+                  fontSize={12}
+                  tickLine={false}
+                  axisLine={{ stroke: '#E2E8F0' }}
                 />
+                <YAxis
+                  yAxisId="left"
+                  stroke="#94A3B8"
+                  fontSize={12}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <YAxis
+                  yAxisId="right"
+                  orientation="right"
+                  stroke="#94A3B8"
+                  fontSize={12}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <Tooltip contentStyle={tooltipStyle} cursor={{ stroke: '#E2E8F0' }} />
                 <Line
                   yAxisId="left"
                   type="monotone"
                   dataKey="revenue"
-                  stroke="#1A3A5C"
-                  strokeWidth={2}
-                  dot={{ fill: '#1A3A5C' }}
+                  stroke="#4F6BED"
+                  strokeWidth={2.5}
+                  dot={{ fill: '#4F6BED', r: 3 }}
+                  activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }}
                 />
                 <Line
                   yAxisId="right"
                   type="monotone"
                   dataKey="appointments"
-                  stroke="#3B82F6"
-                  strokeWidth={2}
-                  dot={{ fill: '#3B82F6' }}
+                  stroke="#38BDF8"
+                  strokeWidth={2.5}
+                  dot={{ fill: '#38BDF8', r: 3 }}
+                  activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }}
                 />
               </LineChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="card p-6">
-          <div className="flex items-center gap-2 mb-4">
-            <PieChartIcon size={20} className="text-[#1A3A5C]" />
-            <h2 className="text-lg font-semibold text-[#0A1628]">Patient Distribution</h2>
+        {/* Pie chart */}
+        <div className="rounded-2xl bg-white p-6 ring-1 ring-slate-200/70 shadow-sm">
+          <div className="mb-4 flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-600/10">
+              <PieChartIcon size={18} />
+            </div>
+            <h2 className="text-base font-semibold text-slate-900">
+              Patient Distribution
+            </h2>
           </div>
-          <div className="h-80 flex items-center justify-center">
+          <div className="flex h-80 items-center justify-center">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
@@ -169,25 +224,23 @@ export default function StatisticsPage() {
                   cy="50%"
                   innerRadius={60}
                   outerRadius={100}
-                  paddingAngle={5}
+                  paddingAngle={4}
                   dataKey="value"
+                  stroke="#fff"
+                  strokeWidth={2}
                 >
                   {patientData.map((entry, index) => (
                     <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                   ))}
                 </Pie>
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: 'white',
-                    border: '1px solid #e5e7eb',
-                    borderRadius: '8px',
-                    boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
-                  }}
-                />
-                <Legend 
-                  verticalAlign="bottom" 
-                  height={36}
-                  formatter={(value) => <span className="text-sm text-gray-700">{value}</span>}
+                <Tooltip contentStyle={tooltipStyle} />
+                <Legend
+                  verticalAlign="bottom"
+                  height={40}
+                  iconType="circle"
+                  formatter={(value) => (
+                    <span className="text-sm text-slate-600">{value}</span>
+                  )}
                 />
               </PieChart>
             </ResponsiveContainer>
@@ -195,40 +248,51 @@ export default function StatisticsPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
-        <div className="card p-6">
-          <div className="flex items-center gap-3 mb-4">
-            <Activity size={20} className="text-[#1A3A5C]" />
-            <h3 className="font-semibold text-[#0A1628]">Patient Satisfaction</h3>
+      {/* Bottom mini-cards */}
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="rounded-2xl bg-white p-6 ring-1 ring-slate-200/70 shadow-sm">
+          <div className="mb-4 flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-amber-600/10">
+              <Star size={18} />
+            </div>
+            <h3 className="font-semibold text-slate-900">Patient Satisfaction</h3>
           </div>
-          <div className="flex items-end gap-2">
-            <span className="text-3xl font-bold text-[#0A1628]">4.8</span>
-            <span className="text-gray-500 mb-1">/ 5.0</span>
+          <div className="flex items-end gap-1.5">
+            <span className="text-3xl font-semibold tracking-tight text-slate-900">4.8</span>
+            <span className="mb-1 text-sm text-slate-400">/ 5.0</span>
           </div>
-          <p className="text-sm text-gray-500 mt-1">Based on 847 reviews</p>
+          <p className="mt-1 text-sm text-slate-500">Based on 847 reviews</p>
         </div>
 
-        <div className="card p-6">
-          <div className="flex items-center gap-3 mb-4">
-            <TrendingUp size={20} className="text-[#1A3A5C]" />
-            <h3 className="font-semibold text-[#0A1628]">Average Wait Time</h3>
+        <div className="rounded-2xl bg-white p-6 ring-1 ring-slate-200/70 shadow-sm">
+          <div className="mb-4 flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-600/10">
+              <Timer size={18} />
+            </div>
+            <h3 className="font-semibold text-slate-900">Average Wait Time</h3>
           </div>
-          <div className="flex items-end gap-2">
-            <span className="text-3xl font-bold text-[#0A1628]">12</span>
-            <span className="text-gray-500 mb-1">minutes</span>
+          <div className="flex items-end gap-1.5">
+            <span className="text-3xl font-semibold tracking-tight text-slate-900">12</span>
+            <span className="mb-1 text-sm text-slate-400">minutes</span>
           </div>
-          <p className="text-sm text-green-600 mt-1">↓ 8% from last month</p>
+          <p className="mt-1 inline-flex items-center gap-1 text-sm text-emerald-600">
+            <ArrowDownRight size={14} /> 8% from last month
+          </p>
         </div>
 
-        <div className="card p-6">
-          <div className="flex items-center gap-3 mb-4">
-            <CalendarCheck size={20} className="text-[#1A3A5C]" />
-            <h3 className="font-semibold text-[#0A1628]">Appointment Rate</h3>
+        <div className="rounded-2xl bg-white p-6 ring-1 ring-slate-200/70 shadow-sm">
+          <div className="mb-4 flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-600/10">
+              <Activity size={18} />
+            </div>
+            <h3 className="font-semibold text-slate-900">Appointment Rate</h3>
           </div>
-          <div className="flex items-end gap-2">
-            <span className="text-3xl font-bold text-[#0A1628]">94%</span>
+          <div className="flex items-end gap-1.5">
+            <span className="text-3xl font-semibold tracking-tight text-slate-900">94%</span>
           </div>
-          <p className="text-sm text-gray-500 mt-1">Appointments kept vs scheduled</p>
+          <p className="mt-1 text-sm text-slate-500">
+            Appointments kept vs scheduled
+          </p>
         </div>
       </div>
     </div>
