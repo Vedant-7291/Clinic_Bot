@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import EditPatientButton, { type PatientValues } from '@/app/patients/[id]/edit-patient-button';
 import PatientRegistrationForm, { type PatientRegistrationData } from '@/components/PatientRegistrationForm';
 import { getServiceByDepartment } from '@/lib/departments';
 import {
@@ -13,8 +14,10 @@ import {
   Clock3,
   Loader2,
   Plus,
+  Trash2,
   UserRound,
   Users,
+  X,
 } from 'lucide-react';
 
 interface Appointment {
@@ -27,6 +30,25 @@ interface Appointment {
   status: 'Confirmed' | 'Completed' | 'Cancelled';
   photoUrl?: string;
   createdAt?: string;
+  patientType?: PatientValues['patientType'];
+  assignedDoctor?: string | null;
+  symptoms?: string;
+  patientCode?: string;
+  history?: string;
+  sex?: string;
+  age?: string;
+  knownCaseOf?: string;
+  sensitiveTo?: string;
+  pastPersonalHistory?: string;
+  remarks?: string;
+  temperature?: string;
+  bloodPressure?: string;
+  weight?: string;
+  rbs?: string;
+  spo2?: string;
+  investigationFindings?: string;
+  hasInsurance?: string;
+  price?: number;
 }
 
 function isAppointment(value: unknown): value is Appointment {
@@ -54,6 +76,36 @@ function getInitials(name: string) {
   return name.trim().split(/\s+/).map(part => part[0]).join('').slice(0, 2).toUpperCase();
 }
 
+function getEditValues(appointment: Appointment): PatientValues {
+  return {
+    patientName: appointment.patientName,
+    phoneNumber: appointment.phoneNumber,
+    patientType: appointment.patientType ?? 'New Patient',
+    department: appointment.department,
+    assignedDoctor: appointment.assignedDoctor ?? '',
+    preferredDate: appointment.preferredDate,
+    preferredTime: appointment.preferredTime,
+    symptoms: appointment.symptoms ?? '',
+    patientCode: appointment.patientCode ?? '',
+    history: appointment.history ?? '',
+    sex: appointment.sex ?? '',
+    age: appointment.age ?? '',
+    knownCaseOf: appointment.knownCaseOf ?? '',
+    sensitiveTo: appointment.sensitiveTo ?? '',
+    pastPersonalHistory: appointment.pastPersonalHistory ?? '',
+    remarks: appointment.remarks ?? '',
+    temperature: appointment.temperature ?? '',
+    bloodPressure: appointment.bloodPressure ?? '',
+    weight: appointment.weight ?? '',
+    rbs: appointment.rbs ?? '',
+    spo2: appointment.spo2 ?? '',
+    investigationFindings: appointment.investigationFindings ?? '',
+    hasInsurance: appointment.hasInsurance ?? 'No',
+    status: appointment.status,
+    price: String(appointment.price ?? 0),
+  };
+}
+
 function statusStyle(status: Appointment['status']) {
   if (status === 'Completed') return 'bg-emerald-50 text-emerald-700 ring-emerald-600/20';
   if (status === 'Cancelled') return 'bg-rose-50 text-rose-700 ring-rose-600/20';
@@ -65,6 +117,9 @@ export default function ReceptionistDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [isAddPatientOpen, setIsAddPatientOpen] = useState(false);
+  const [deletingAppointmentId, setDeletingAppointmentId] = useState<string | null>(null);
+  const [appointmentToDelete, setAppointmentToDelete] = useState<Appointment | null>(null);
+  const [deleteError, setDeleteError] = useState('');
   const today = getLocalDate();
 
   useEffect(() => {
@@ -118,6 +173,29 @@ export default function ReceptionistDashboard() {
     }
     if (!isAppointment(result)) throw new Error('Received an invalid patient response.');
     setAppointments(current => [result, ...current]);
+  }
+
+  async function deletePatient(appointment: Appointment) {
+    setDeleteError('');
+    setDeletingAppointmentId(appointment._id);
+    try {
+      const response = await fetch(`/api/appointments/${encodeURIComponent(appointment._id)}`, {
+        method: 'DELETE',
+      });
+      const result: unknown = await response.json();
+      if (!response.ok) {
+        const message = result && typeof result === 'object' && 'error' in result
+          ? result.error
+          : 'Could not delete patient.';
+        throw new Error(typeof message === 'string' ? message : 'Could not delete patient.');
+      }
+      setAppointments(current => current.filter(item => item._id !== appointment._id));
+      setAppointmentToDelete(null);
+    } catch (deleteError) {
+      setDeleteError(deleteError instanceof Error ? deleteError.message : 'Could not delete patient.');
+    } finally {
+      setDeletingAppointmentId(null);
+    }
   }
 
   const todayAppointments = appointments
@@ -192,6 +270,79 @@ export default function ReceptionistDashboard() {
         />
       )}
 
+      {appointmentToDelete && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget && !deletingAppointmentId) {
+              setAppointmentToDelete(null);
+              setDeleteError('');
+            }
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-patient-title"
+            aria-describedby="delete-patient-description"
+            className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-slate-900/10"
+          >
+            <header className="flex items-start gap-4 p-5 sm:p-6">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 ring-1 ring-rose-600/10">
+                <Trash2 className="h-5 w-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 id="delete-patient-title" className="text-lg font-semibold text-slate-900">
+                  Delete patient?
+                </h2>
+                <p id="delete-patient-description" className="mt-1 text-sm leading-6 text-slate-600">
+                  You are about to permanently delete <span className="font-semibold text-slate-800">{appointmentToDelete.patientName}</span> and their associated records. This action cannot be undone.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close confirmation"
+                disabled={deletingAppointmentId === appointmentToDelete._id}
+                onClick={() => {
+                  setAppointmentToDelete(null);
+                  setDeleteError('');
+                }}
+                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </header>
+            {deleteError && (
+              <div role="alert" className="mx-5 mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 sm:mx-6">
+                {deleteError}
+              </div>
+            )}
+            <footer className="flex flex-col-reverse gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
+              <button
+                type="button"
+                disabled={deletingAppointmentId === appointmentToDelete._id}
+                onClick={() => {
+                  setAppointmentToDelete(null);
+                  setDeleteError('');
+                }}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingAppointmentId === appointmentToDelete._id}
+                onClick={() => void deletePatient(appointmentToDelete)}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-700 disabled:cursor-wait disabled:opacity-60"
+              >
+                {deletingAppointmentId === appointmentToDelete._id && <Loader2 className="h-4 w-4 animate-spin" />}
+                {deletingAppointmentId === appointmentToDelete._id ? 'Deleting...' : 'Delete patient'}
+              </button>
+            </footer>
+          </section>
+        </div>
+      )}
+
       {error && (
         <div role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
           {error}
@@ -238,38 +389,70 @@ export default function ReceptionistDashboard() {
           ) : todayAppointments.length ? (
             <div className="divide-y divide-slate-100">
               {todayAppointments.slice(0, 8).map(appointment => (
-                <Link
-                  key={appointment._id}
-                  href={`/receptionist/patients/${encodeURIComponent(appointment._id)}`}
-                  className="flex items-center gap-3 px-5 py-3.5 transition hover:bg-slate-50"
-                >
-                  {appointment.photoUrl ? (
-                    <Image
-                      src={appointment.photoUrl}
-                      alt=""
-                      width={40}
-                      height={40}
-                      unoptimized
-                      className="h-10 w-10 shrink-0 rounded-xl object-cover"
+                <div key={appointment._id} className="flex items-center gap-2 px-3 py-3.5 transition hover:bg-slate-50 sm:gap-3 sm:px-5">
+                  <Link
+                    href={`/receptionist/patients/${encodeURIComponent(appointment._id)}`}
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    {appointment.photoUrl ? (
+                      <Image
+                        src={appointment.photoUrl}
+                        alt=""
+                        width={40}
+                        height={40}
+                        unoptimized
+                        className="h-10 w-10 shrink-0 rounded-xl object-cover"
+                      />
+                    ) : (
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-xs font-semibold text-indigo-600">
+                        {getInitials(appointment.patientName)}
+                      </span>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-slate-900">{appointment.patientName}</p>
+                      <p className="mt-0.5 truncate text-xs text-slate-500">
+                        {appointment.department} <span className="px-1 text-slate-300">·</span> {appointment.phoneNumber}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="text-sm font-semibold text-slate-700">{appointment.preferredTime}</p>
+                      <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${statusStyle(appointment.status)}`}>
+                        {appointment.status}
+                      </span>
+                    </div>
+                  </Link>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <EditPatientButton
+                      patientId={appointment._id}
+                      initialValues={getEditValues(appointment)}
+                      onSaved={values => {
+                        setAppointments(current => current.map(item => item._id === appointment._id
+                          ? {
+                              ...item,
+                              patientName: values.patientName,
+                              phoneNumber: values.phoneNumber,
+                              department: values.department,
+                              preferredDate: values.preferredDate,
+                              preferredTime: values.preferredTime,
+                              status: values.status,
+                            }
+                          : item));
+                      }}
                     />
-                  ) : (
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-xs font-semibold text-indigo-600">
-                      {getInitials(appointment.patientName)}
-                    </span>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-slate-900">{appointment.patientName}</p>
-                    <p className="mt-0.5 truncate text-xs text-slate-500">
-                      {appointment.department} <span className="px-1 text-slate-300">·</span> {appointment.phoneNumber}
-                    </p>
+                    <button
+                      type="button"
+                      title={`Delete ${appointment.patientName}`}
+                      aria-label={`Delete ${appointment.patientName}`}
+                      onClick={() => {
+                        setDeleteError('');
+                        setAppointmentToDelete(appointment);
+                      }}
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 focus:outline-none focus:ring-2 focus:ring-rose-500 focus:ring-offset-2 disabled:cursor-wait disabled:opacity-50"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
                   </div>
-                  <div className="shrink-0 text-right">
-                    <p className="text-sm font-semibold text-slate-700">{appointment.preferredTime}</p>
-                    <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${statusStyle(appointment.status)}`}>
-                      {appointment.status}
-                    </span>
-                  </div>
-                </Link>
+                </div>
               ))}
             </div>
           ) : (

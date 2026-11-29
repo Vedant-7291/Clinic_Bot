@@ -4,10 +4,10 @@ import { FormEvent, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Loader2, Pencil, X } from 'lucide-react';
 
-interface PatientValues {
+export interface PatientValues {
   patientName: string;
   phoneNumber: string;
-  patientType: string;
+  patientType: 'New Patient' | 'Returning Patient';
   department: string;
   assignedDoctor: string;
   preferredDate: string;
@@ -28,7 +28,7 @@ interface PatientValues {
   spo2: string;
   investigationFindings: string;
   hasInsurance: string;
-  status: string;
+  status: 'Confirmed' | 'Completed' | 'Cancelled';
   price: string;
 }
 
@@ -59,9 +59,11 @@ function Field({
 export default function EditPatientButton({
   patientId,
   initialValues,
+  onSaved,
 }: {
   patientId: string;
   initialValues: PatientValues;
+  onSaved?: (values: PatientValues) => void;
 }) {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
@@ -90,6 +92,7 @@ export default function EditPatientButton({
       }
 
       setIsOpen(false);
+      onSaved?.(values);
       router.refresh();
     } catch (saveError) {
       setError(
@@ -175,7 +178,11 @@ export default function EditPatientButton({
                   </Field>
                   <Field label="Patient type">
                     <select className={inputClassName} value={values.patientType}
-                      onChange={(event) => setValues({ ...values, patientType: event.target.value })}>
+                      onChange={(event) => {
+                        if (event.target.value === 'New Patient' || event.target.value === 'Returning Patient') {
+                          setValues({ ...values, patientType: event.target.value });
+                        }
+                      }}>
                       <option>New Patient</option><option>Returning Patient</option>
                     </select>
                   </Field>
@@ -214,7 +221,11 @@ export default function EditPatientButton({
                   </Field>
                   <Field label="Status">
                     <select className={inputClassName} value={values.status}
-                      onChange={(event) => setValues({ ...values, status: event.target.value })}>
+                      onChange={(event) => {
+                        if (event.target.value === 'Confirmed' || event.target.value === 'Completed' || event.target.value === 'Cancelled') {
+                          setValues({ ...values, status: event.target.value });
+                        }
+                      }}>
                       <option>Confirmed</option><option>Completed</option><option>Cancelled</option>
                     </select>
                   </Field>
