@@ -1,9 +1,12 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import Appointment from '../../../../models/Appointments';
+import { authorizeRoles } from '@/lib/auth';
 
 export async function GET() {
   try {
+    const auth = await authorizeRoles(['doctor']);
+    if (auth.response) return auth.response;
     await connectDB();
 
     const thirtyDaysAgo = new Date();

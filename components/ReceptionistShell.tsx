@@ -1,5 +1,6 @@
 'use client';
 
+import { useContext } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -9,6 +10,8 @@ import {
   Stethoscope,
   UserRound,
 } from 'lucide-react';
+import SignOutButton from '@/components/SignOutButton';
+import { AuthContext } from '@/components/AuthContext';
 
 const receptionistItems = [
   { label: 'Front desk', href: '/receptionist', icon: CalendarDays },
@@ -18,6 +21,8 @@ const receptionistItems = [
 
 export default function ReceptionistShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const user = useContext(AuthContext);
+  const isDoctor = user?.role === 'doctor';
 
   return (
     <div className="flex h-screen overflow-hidden bg-slate-50">
@@ -69,13 +74,15 @@ export default function ReceptionistShell({ children }: { children: React.ReactN
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
             <p className="hidden text-sm font-semibold text-slate-500 sm:block">Switch dashboard</p>
             <nav aria-label="Dashboard switcher" className="ml-auto flex items-center gap-2">
-              <Link
-                href="/"
-                className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-              >
-                <LayoutDashboard className="h-4 w-4" />
-                Clinic dashboard
-              </Link>
+              {isDoctor && (
+                <Link
+                  href="/"
+                  className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                >
+                  <LayoutDashboard className="h-4 w-4" />
+                  Clinic dashboard
+                </Link>
+              )}
               <Link
                 href="/receptionist"
                 aria-current="page"
@@ -84,6 +91,7 @@ export default function ReceptionistShell({ children }: { children: React.ReactN
                 <UserRound className="h-4 w-4" />
                 Receptionist
               </Link>
+              <SignOutButton />
             </nav>
           </div>
         </header>

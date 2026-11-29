@@ -3,11 +3,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import Appointment from '@/models/Appointments';
 import Medicine from '@/models/Medicine';
+import { authorizeRoles } from '@/lib/auth';
 
 type RouteContext = { params: Promise<{ id: string; medicineId: string }> };
 
 export async function PATCH(req: NextRequest, { params }: RouteContext) {
   try {
+    const auth = await authorizeRoles(['doctor', 'receptionist']);
+    if (auth.response) return auth.response;
     const { id, medicineId } = await params;
     if (!Types.ObjectId.isValid(id) || !Types.ObjectId.isValid(medicineId)) {
       return NextResponse.json({ error: 'Invalid patient or medicine ID' }, { status: 400 });
@@ -60,6 +63,8 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
 
 export async function DELETE(_req: NextRequest, { params }: RouteContext) {
   try {
+    const auth = await authorizeRoles(['doctor', 'receptionist']);
+    if (auth.response) return auth.response;
     const { id, medicineId } = await params;
     if (!Types.ObjectId.isValid(id) || !Types.ObjectId.isValid(medicineId)) {
       return NextResponse.json({ error: 'Invalid patient or medicine ID' }, { status: 400 });

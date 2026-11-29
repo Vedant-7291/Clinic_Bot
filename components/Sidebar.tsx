@@ -12,6 +12,7 @@ import {
   Menu,
   X,
   Package,
+  UsersRound,
 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -22,6 +23,7 @@ const navItems = [
   { icon: FileText, label: 'Reports', href: '/reports' },
   { icon: IndianRupee, label: 'Price', href: '/price' },
   { icon: Package, label: 'Inventory', href: '/inventory' },
+  { icon: UsersRound, label: 'Receptionists', href: '/receptionists' },
 ];
 
 export default function Sidebar() {
@@ -119,8 +121,8 @@ export default function Sidebar() {
         {/* Footer */}
         <div className="border-t border-slate-100 p-4">
           <div className="rounded-xl bg-slate-50 px-3 py-2.5">
-            <p className="text-xs font-medium text-slate-600">Public demo</p>
-            <p className="text-[11px] text-slate-400">No sign-in required</p>
+            <p className="text-xs font-medium text-slate-600">Doctor workspace</p>
+            <p className="text-[11px] text-slate-400">Manage clinic access</p>
           </div>
         </div>
       </aside>

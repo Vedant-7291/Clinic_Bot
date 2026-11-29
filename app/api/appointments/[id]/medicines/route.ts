@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import Appointment from '@/models/Appointments';
 import Medicine from '@/models/Medicine';
+import { authorizeRoles } from '@/lib/auth';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -13,6 +14,8 @@ async function findPatient(id: string) {
 
 export async function GET(_req: NextRequest, { params }: RouteContext) {
   try {
+    const auth = await authorizeRoles(['doctor', 'receptionist']);
+    if (auth.response) return auth.response;
     const { id } = await params;
     await connectDB();
     const patient = await findPatient(id);
@@ -35,6 +38,8 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
 
 export async function POST(req: NextRequest, { params }: RouteContext) {
   try {
+    const auth = await authorizeRoles(['doctor', 'receptionist']);
+    if (auth.response) return auth.response;
     const { id } = await params;
     await connectDB();
     const patient = await findPatient(id);

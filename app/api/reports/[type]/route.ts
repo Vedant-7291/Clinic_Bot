@@ -3,12 +3,15 @@ import { connectDB } from '@/lib/mongodb';
 import Appointment from '../../../../models/Appointments';
 import ReportLog from '@/models/ReportLog';
 import { REPORT_DEFINITIONS, buildReportCsv } from '@/lib/reports';
+import { authorizeRoles } from '@/lib/auth';
 
 export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ type: string }> }
 ) {
   try {
+    const auth = await authorizeRoles(['doctor']);
+    if (auth.response) return auth.response;
     await connectDB();
 
     const { type } = await params;

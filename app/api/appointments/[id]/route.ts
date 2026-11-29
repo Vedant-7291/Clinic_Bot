@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import Appointment from '../../../../models/Appointments';
 import Medicine from '@/models/Medicine';
+import { authorizeRoles } from '@/lib/auth';
 
 // PATCH /api/appointments/:id — used by the dashboard to mark an
 // appointment Completed/Cancelled or to assign a doctor.
@@ -10,6 +11,8 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const auth = await authorizeRoles(['doctor', 'receptionist']);
+    if (auth.response) return auth.response;
     const { id } = await params;
     await connectDB();
     const body = await req.json();
@@ -74,6 +77,8 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const auth = await authorizeRoles(['doctor', 'receptionist']);
+    if (auth.response) return auth.response;
     await connectDB();
     const { id } = await params;
     const appointment = await Appointment.findByIdAndDelete(id);

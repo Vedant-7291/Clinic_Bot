@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createHash } from 'node:crypto';
 import { connectDB } from '../../../lib/mongodb';
 import Appointment from '../../../models/Appointments';
+import { authorizeRoles } from '@/lib/auth';
 
 async function uploadPatientPhoto(photoDataUrl: string) {
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
@@ -48,6 +49,8 @@ async function uploadPatientPhoto(photoDataUrl: string) {
 // ?department=Cardiology query filters used by the dashboard.
 export async function GET(req: NextRequest) {
   try {
+    const auth = await authorizeRoles(['doctor', 'receptionist']);
+    if (auth.response) return auth.response;
     await connectDB();
 
     const { searchParams } = new URL(req.url);
@@ -77,6 +80,8 @@ export async function GET(req: NextRequest) {
 // directly from the dashboard (not just via WhatsApp).
 export async function POST(req: NextRequest) {
   try {
+    const auth = await authorizeRoles(['doctor', 'receptionist']);
+    if (auth.response) return auth.response;
     await connectDB();
     const body = await req.json();
     const photoDataUrl = body.photoDataUrl ?? '';
