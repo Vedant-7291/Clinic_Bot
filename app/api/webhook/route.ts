@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import Session, { BookingStep, ISession } from '@/models/Session';
 import Appointment from '../../../models/Appointments';
+import { getOrCreatePatientCode } from '@/lib/patient-code';
 import {
   DEPARTMENTS,
   findDepartmentLabel,
@@ -203,11 +204,23 @@ async function handleStep(from: string, input: string, session: ISession) {
         break;
       }
 
+      const patientName = data.patientName?.trim();
+      if (!patientName) {
+        await Session.deleteOne({ phoneNumber: from });
+        await sendWhatsAppText(
+          from,
+          'Your booking session was incomplete. Reply "hi" to start again.'
+        );
+        break;
+      }
+
       const service = getServiceByDepartment(data.department);
+      const patientCode = await getOrCreatePatientCode(patientName, from);
 
       const appointment = await Appointment.create({
-        patientName: data.patientName,
+        patientName,
         phoneNumber: from,
+        patientCode,
         patientType: data.patientType,
         department: data.department,
         assignedDoctor: null,
@@ -216,6 +229,7 @@ async function handleStep(from: string, input: string, session: ISession) {
         symptoms: data.symptoms,
         hasInsurance,
         status: 'Confirmed',
+        bookingSource: 'WhatsApp',
         price: service?.price ?? 0,
       });
 

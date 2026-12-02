@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createHash } from 'node:crypto';
 import { connectDB } from '../../../lib/mongodb';
+import { getOrCreatePatientCode } from '@/lib/patient-code';
 import Appointment from '../../../models/Appointments';
 import { authorizeRoles } from '@/lib/auth';
 
@@ -85,6 +86,21 @@ export async function POST(req: NextRequest) {
     if (auth.response) return auth.response;
     await connectDB();
     const body = await req.json();
+    if (
+      typeof body.patientName !== 'string' ||
+      !body.patientName.trim() ||
+      typeof body.phoneNumber !== 'string' ||
+      !body.phoneNumber.trim()
+    ) {
+      return NextResponse.json(
+        { error: 'Patient name and phone number are required' },
+        { status: 400 }
+      );
+    }
+    const patientCode = await getOrCreatePatientCode(
+      body.patientName,
+      body.phoneNumber
+    );
     const photoDataUrl = body.photoDataUrl ?? '';
 
     if (typeof photoDataUrl !== 'string') {
@@ -135,9 +151,9 @@ export async function POST(req: NextRequest) {
       assignedDoctor: body.assignedDoctor ?? null,
       preferredDate: body.preferredDate,
       preferredTime: body.preferredTime,
-      symptoms: body.symptoms ?? 'Not provided',
+      symptoms: body.symptoms?.trim() || 'Not provided',
       photoUrl,
-      patientCode: body.patientCode ?? '',
+      patientCode,
       history: body.history ?? '',
       sex: body.sex ?? '',
       age: body.age ?? '',
@@ -154,6 +170,7 @@ export async function POST(req: NextRequest) {
       hasInsurance: body.hasInsurance ?? 'No',
       status: body.status ?? 'Confirmed',
       queueStatus: auth.user.role === 'receptionist' ? 'reception' : 'called',
+      bookingSource: 'Walk-in',
       price: body.price ?? 0,
     });
 

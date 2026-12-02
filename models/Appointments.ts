@@ -4,6 +4,7 @@ export type PatientType = 'New Patient' | 'Returning Patient';
 export type InsuranceAnswer = 'Yes' | 'No';
 export type AppointmentStatus = 'Confirmed' | 'Completed' | 'Cancelled';
 export type PatientQueueStatus = 'reception' | 'waiting' | 'called';
+export type AppointmentSource = 'WhatsApp' | 'Walk-in';
 
 export interface IAppointment extends Document {
   patientName: string;
@@ -33,6 +34,7 @@ export interface IAppointment extends Document {
   hasInsurance: InsuranceAnswer;
   status: AppointmentStatus;
   queueStatus: PatientQueueStatus;
+  bookingSource: AppointmentSource;
   price: number;
   createdAt: Date;
   updatedAt: Date;
@@ -78,6 +80,11 @@ const AppointmentSchema = new Schema<IAppointment>(
       type: String,
       enum: ['reception', 'waiting', 'called'],
       default: 'called',
+    },
+    bookingSource: {
+      type: String,
+      enum: ['WhatsApp', 'Walk-in'],
+      default: 'Walk-in',
     },
     price: { type: Number, default: 0 },
   },
