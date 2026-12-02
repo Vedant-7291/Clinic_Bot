@@ -1,7 +1,7 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
-import { AlertTriangle, Loader2, Pencil, Pill, Plus, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Eye, EyeOff, Loader2, Pencil, Pill, Plus, Trash2, X } from 'lucide-react';
 
 interface Medicine {
   _id: string;
@@ -38,6 +38,7 @@ function isMedicine(value: unknown): value is Medicine {
 
 export default function PatientMedicines({ patientId }: { patientId: string }) {
   const [medicines, setMedicines] = useState<Medicine[]>([]);
+  const [visibleMedicineDetails, setVisibleMedicineDetails] = useState<Set<string>>(() => new Set());
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [isOpen, setIsOpen] = useState(false);
@@ -88,6 +89,15 @@ export default function PatientMedicines({ patientId }: { patientId: string }) {
     setForm(emptyMedicineForm);
     setFormError('');
     setIsOpen(true);
+  }
+
+  function toggleMedicineDetails(medicineId: string) {
+    setVisibleMedicineDetails(current => {
+      const next = new Set(current);
+      if (next.has(medicineId)) next.delete(medicineId);
+      else next.add(medicineId);
+      return next;
+    });
   }
 
   function openEditForm(medicine: Medicine) {
@@ -172,92 +182,92 @@ export default function PatientMedicines({ patientId }: { patientId: string }) {
 
   return (
     <>
-      <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 lg:col-span-2">
-        <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-600/10">
-              <Pill className="h-5 w-5" />
+      <section className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200/70">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 ring-1 ring-indigo-600/10">
+              <Pill className="h-3.5 w-3.5" />
             </span>
             <div>
-              <h2 className="text-base font-semibold text-slate-900">Prescribed medicines</h2>
-              <p className="mt-0.5 text-sm text-slate-500">Medicines recorded for this patient</p>
+              <h2 className="text-sm font-semibold text-slate-900">
+                Medicines{medicines.length > 0 ? ` (${medicines.length})` : ''}
+              </h2>
             </div>
           </div>
           <button
             type="button"
             onClick={openAddForm}
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+            aria-label="Add medicine"
+            className="inline-flex items-center justify-center rounded-lg bg-indigo-600 p-1.5 text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
           >
-            <Plus className="h-4 w-4" />
-            Add medicine
+            <Plus className="h-3.5 w-3.5" />
           </button>
         </div>
 
         {isLoading ? (
-          <div className="flex items-center justify-center gap-2 py-8 text-sm text-slate-500">
-            <Loader2 className="h-4 w-4 animate-spin" /> Loading medicines...
+          <div className="flex items-center justify-center gap-2 py-3 text-xs text-slate-500">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading...
           </div>
         ) : loadError ? (
           <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
             {loadError}
           </div>
         ) : medicines.length ? (
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid gap-1.5">
             {medicines.map(medicine => (
-              <article key={medicine._id} className="rounded-xl border border-slate-200 p-4">
-                <div className="flex items-start gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
-                    <Pill className="h-4 w-4" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <h3 className="font-semibold text-slate-900">{medicine.medicineName}</h3>
-                    <p className="mt-1 text-sm text-slate-600">
-                      {medicine.dosage} <span className="text-slate-300">·</span> {medicine.frequency}
-                      <span className="text-slate-300"> · </span>{medicine.duration}
-                    </p>
-                    {medicine.instructions && (
-                      <p className="mt-2 whitespace-pre-wrap text-sm leading-5 text-slate-500">
-                        {medicine.instructions}
-                      </p>
-                    )}
-                    <p className="mt-2 text-xs text-slate-400">
-                      Added {new Date(medicine.createdAt).toLocaleDateString()}
-                    </p>
-                    <div className="mt-3 flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => openEditForm(medicine)}
-                        aria-label={`Edit ${medicine.medicineName}`}
-                        className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-indigo-600 transition hover:bg-indigo-50 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMedicineToDelete(medicine);
-                          setDeleteError('');
-                        }}
-                        disabled={deletingMedicineId === medicine._id}
-                        aria-label={`Delete ${medicine.medicineName}`}
-                        className="inline-flex items-center justify-center rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 focus:outline-none focus:ring-2 focus:ring-rose-500 disabled:opacity-50"
-                      >
-                        {deletingMedicineId === medicine._id
-                          ? <Loader2 className="h-4 w-4 animate-spin" />
-                          : <Trash2 className="h-4 w-4" />}
-                      </button>
-                    </div>
-                  </div>
+              <article key={medicine._id} className="rounded-lg border border-slate-200 px-2 py-1.5">
+                <div className="flex min-w-0 items-center gap-1">
+                  <h3 className="min-w-0 flex-1 truncate text-xs font-semibold text-slate-900">
+                    {medicine.medicineName}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => toggleMedicineDetails(medicine._id)}
+                    aria-label={`${visibleMedicineDetails.has(medicine._id) ? 'Hide' : 'Show'} details for ${medicine.medicineName}`}
+                    aria-expanded={visibleMedicineDetails.has(medicine._id)}
+                    className="inline-flex shrink-0 items-center justify-center rounded-md p-1 text-slate-500 transition hover:bg-indigo-50 hover:text-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    {visibleMedicineDetails.has(medicine._id)
+                      ? <EyeOff className="h-3.5 w-3.5" />
+                      : <Eye className="h-3.5 w-3.5" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openEditForm(medicine)}
+                    aria-label={`Edit ${medicine.medicineName}`}
+                    className="inline-flex shrink-0 items-center justify-center rounded-md p-1 text-indigo-600 transition hover:bg-indigo-50 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMedicineToDelete(medicine);
+                      setDeleteError('');
+                    }}
+                    disabled={deletingMedicineId === medicine._id}
+                    aria-label={`Delete ${medicine.medicineName}`}
+                    className="inline-flex shrink-0 items-center justify-center rounded-md p-1 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 focus:outline-none focus:ring-2 focus:ring-rose-500 disabled:opacity-50"
+                  >
+                    {deletingMedicineId === medicine._id
+                      ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      : <Trash2 className="h-3.5 w-3.5" />}
+                  </button>
                 </div>
+                {visibleMedicineDetails.has(medicine._id) && (
+                  <div className="mt-1 border-t border-slate-100 pt-1 text-[11px] leading-4 text-slate-600">
+                    <p>{medicine.dosage} · {medicine.frequency} · {medicine.duration}</p>
+                    {medicine.instructions && (
+                      <p className="mt-0.5 whitespace-pre-wrap text-slate-500">{medicine.instructions}</p>
+                    )}
+                  </div>
+                )}
               </article>
             ))}
           </div>
         ) : (
-          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center">
-            <Pill className="mx-auto h-6 w-6 text-slate-300" />
-            <p className="mt-2 text-sm font-medium text-slate-700">No medicines recorded yet</p>
-            <p className="mt-1 text-xs text-slate-500">Add a medicine to save it to this patient.</p>
+          <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-2 py-3 text-center">
+            <p className="text-xs text-slate-500">No medicines recorded</p>
           </div>
         )}
       </section>

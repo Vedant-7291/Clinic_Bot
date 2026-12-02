@@ -7,9 +7,11 @@ import { authorizeRoles } from '@/lib/auth';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-async function findPatient(id: string) {
+async function findPatient(id: string, role: 'doctor' | 'receptionist') {
   if (!Types.ObjectId.isValid(id)) return null;
-  return Appointment.findById(id).select('_id').lean();
+  const patient = await Appointment.findById(id).select('_id queueStatus').lean();
+  if (!patient || (role === 'doctor' && patient.queueStatus === 'reception')) return null;
+  return patient;
 }
 
 export async function GET(_req: NextRequest, { params }: RouteContext) {
@@ -18,7 +20,7 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
     if (auth.response) return auth.response;
     const { id } = await params;
     await connectDB();
-    const patient = await findPatient(id);
+    const patient = await findPatient(id, auth.user.role);
     if (!patient) {
       return NextResponse.json({ error: 'Patient not found' }, { status: 404 });
     }
@@ -42,7 +44,7 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     if (auth.response) return auth.response;
     const { id } = await params;
     await connectDB();
-    const patient = await findPatient(id);
+    const patient = await findPatient(id, auth.user.role);
     if (!patient) {
       return NextResponse.json({ error: 'Patient not found' }, { status: 404 });
     }

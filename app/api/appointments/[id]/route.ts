@@ -49,9 +49,11 @@ export async function PATCH(
       if (field in body) allowedUpdates[field] = body[field];
     }
 
-    const appointment = await Appointment.findByIdAndUpdate(
-      id,
-      allowedUpdates,
+    const appointment = await Appointment.findOneAndUpdate(
+      auth.user.role === 'doctor'
+        ? { _id: id, queueStatus: { $ne: 'reception' } }
+        : { _id: id },
+      { $set: allowedUpdates },
       { new: true, runValidators: true }
     );
 
@@ -81,7 +83,11 @@ export async function DELETE(
     if (auth.response) return auth.response;
     await connectDB();
     const { id } = await params;
-    const appointment = await Appointment.findByIdAndDelete(id);
+    const appointment = await Appointment.findOneAndDelete(
+      auth.user.role === 'doctor'
+        ? { _id: id, queueStatus: { $ne: 'reception' } }
+        : { _id: id }
+    );
     if (!appointment) {
       return NextResponse.json(
         { error: 'Appointment not found' },

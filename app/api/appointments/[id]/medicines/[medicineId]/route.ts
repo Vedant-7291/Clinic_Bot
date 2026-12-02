@@ -17,8 +17,8 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
     }
 
     await connectDB();
-    const patient = await Appointment.findById(id).select('_id').lean();
-    if (!patient) {
+    const patient = await Appointment.findById(id).select('_id queueStatus').lean();
+    if (!patient || (auth.user.role === 'doctor' && patient.queueStatus === 'reception')) {
       return NextResponse.json({ error: 'Patient not found' }, { status: 404 });
     }
 
@@ -71,8 +71,8 @@ export async function DELETE(_req: NextRequest, { params }: RouteContext) {
     }
 
     await connectDB();
-    const patient = await Appointment.findById(id).select('_id').lean();
-    if (!patient) {
+    const patient = await Appointment.findById(id).select('_id queueStatus').lean();
+    if (!patient || (auth.user.role === 'doctor' && patient.queueStatus === 'reception')) {
       return NextResponse.json({ error: 'Patient not found' }, { status: 404 });
     }
 

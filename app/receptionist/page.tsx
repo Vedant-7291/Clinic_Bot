@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import EditPatientButton, { type PatientValues } from '@/app/patients/[id]/edit-patient-button';
 import PatientRegistrationForm, { type PatientRegistrationData } from '@/components/PatientRegistrationForm';
+import PatientQueue from '@/components/PatientQueue';
 import { getServiceByDepartment } from '@/lib/departments';
 import {
   ArrowRight,
@@ -260,6 +261,7 @@ export default function ReceptionistDashboard() {
             <Plus className="h-4 w-4" />
             Add patient
           </button>
+          <PatientQueue role="receptionist" />
         </div>
       </header>
 

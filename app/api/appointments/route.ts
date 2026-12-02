@@ -57,9 +57,10 @@ export async function GET(req: NextRequest) {
     const status = searchParams.get('status');
     const department = searchParams.get('department');
 
-    const filter: Record<string, string> = {};
+    const filter: Record<string, unknown> = {};
     if (status && status !== 'all') filter.status = status;
     if (department && department !== 'All') filter.department = department;
+    if (auth.user.role === 'doctor') filter.queueStatus = { $ne: 'reception' };
 
     const appointments = await Appointment.find(filter)
       .select('-photoDataUrl')
@@ -152,6 +153,7 @@ export async function POST(req: NextRequest) {
       investigationFindings: body.investigationFindings ?? '',
       hasInsurance: body.hasInsurance ?? 'No',
       status: body.status ?? 'Confirmed',
+      queueStatus: auth.user.role === 'receptionist' ? 'reception' : 'called',
       price: body.price ?? 0,
     });
 

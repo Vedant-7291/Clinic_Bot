@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import PatientRegistrationForm, { type PatientRegistrationData } from '@/components/PatientRegistrationForm';
+import PatientQueue from '@/components/PatientQueue';
 import {
   Filter, CheckCircle, Clock, Search, Loader2, Plus, X, Trash2, AlertTriangle,
   Users, Eye, Pill,
@@ -152,11 +153,13 @@ export default function PatientManagementPage() {
     let cancelled = false;
     async function loadPatients() {
       try {
-        setIsLoading(true);
         const res = await fetch('/api/appointments', { cache: 'no-store' });
         if (!res.ok) throw new Error('Failed to load patients');
         const data: Appointment[] = await res.json();
-        if (!cancelled) setPatients(data.map(toPatient));
+        if (!cancelled) {
+          setPatients(data.map(toPatient));
+          setError(null);
+        }
       } catch (err) {
         if (!cancelled) setError('Could not load patients. Please try again.');
         console.error(err);
@@ -164,8 +167,13 @@ export default function PatientManagementPage() {
         if (!cancelled) setIsLoading(false);
       }
     }
-    loadPatients();
-    return () => { cancelled = true; };
+    const initialLoadId = window.setTimeout(() => void loadPatients(), 0);
+    const intervalId = window.setInterval(() => void loadPatients(), 6000);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(initialLoadId);
+      window.clearInterval(intervalId);
+    };
   }, []);
 
   async function createPatient(data: PatientRegistrationData) {
@@ -299,10 +307,13 @@ export default function PatientManagementPage() {
           <h1 className="text-2xl lg:text-3xl font-semibold tracking-tight text-slate-900">Patient Management</h1>
           <p className="mt-1 text-sm text-slate-500">Track and manage patient appointments by department</p>
         </div>
-        <button type="button" onClick={() => setShowAddPatient(true)}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
-          <Plus className="h-4 w-4" /> Add Patient
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <PatientQueue role="doctor" />
+          <button type="button" onClick={() => setShowAddPatient(true)}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
+            <Plus className="h-4 w-4" /> Add Patient
+          </button>
+        </div>
       </div>
 
       {error && <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
