@@ -11,12 +11,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Phone,
-  ShieldCheck,
-  ShieldOff,
-  MessageCircle,
   Stethoscope,
   Loader2,
   CalendarX2,
+  X,
+  type LucideIcon,
 } from 'lucide-react';
 
 interface Appointment {
@@ -29,20 +28,14 @@ interface Appointment {
   preferredDate: string;
   preferredTime: string;
   symptoms: string;
-  hasInsurance: 'Yes' | 'No';
   status: 'Confirmed' | 'Completed' | 'Cancelled';
 }
 
-function statusStyle(status: Appointment['status']) {
-  switch (status) {
-    case 'Confirmed':
-      return 'bg-indigo-50 text-indigo-700 ring-indigo-600/20';
-    case 'Completed':
-      return 'bg-emerald-50 text-emerald-700 ring-emerald-600/20';
-    case 'Cancelled':
-      return 'bg-rose-50 text-rose-700 ring-rose-600/20';
-  }
-}
+const statusActions: { label: string; status: Appointment['status'] }[] = [
+  { label: 'Confirm', status: 'Confirmed' },
+  { label: 'Complete', status: 'Completed' },
+  { label: 'Cancel', status: 'Cancelled' },
+];
 
 function statusIcon(status: Appointment['status']) {
   switch (status) {
@@ -53,6 +46,22 @@ function statusIcon(status: Appointment['status']) {
     case 'Cancelled':
       return <XCircle size={13} />;
   }
+}
+
+function statusButtonStyle(status: Appointment['status'], isActive: boolean) {
+  if (status === 'Confirmed') {
+    return isActive
+      ? 'bg-indigo-600 text-white shadow-sm'
+      : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100';
+  }
+  if (status === 'Completed') {
+    return isActive
+      ? 'bg-emerald-600 text-white shadow-sm'
+      : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100';
+  }
+  return isActive
+    ? 'bg-rose-600 text-white shadow-sm'
+    : 'bg-rose-50 text-rose-700 hover:bg-rose-100';
 }
 
 function initials(name: string) {
@@ -68,8 +77,10 @@ export default function VisitsPage() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | Appointment['status']>('all');
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5;
 
@@ -93,20 +104,44 @@ export default function VisitsPage() {
   }, []);
 
   async function updateStatus(id: string, status: Appointment['status']) {
+    const appointment = appointments.find((item) => item._id === id);
+    if (!appointment || appointment.status === status || updatingId) return;
+
+    const previousStatus = appointment.status;
+    setUpdatingId(id);
+    setStatusError(null);
     setAppointments((prev) =>
       prev.map((a) => (a._id === id ? { ...a, status } : a))
     );
     try {
-      await fetch(`/api/appointments/${id}`, {
+      const response = await fetch(`/api/appointments/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status }),
       });
+      if (!response.ok) throw new Error('Failed to update appointment status');
     } catch (err) {
       console.error(err);
-      loadAppointments();
+      setAppointments((prev) =>
+        prev.map((a) => (a._id === id ? { ...a, status: previousStatus } : a))
+      );
+      setStatusError('Could not update this appointment. Please try again.');
+    } finally {
+      setUpdatingId(null);
     }
   }
+
+  const statusCards: {
+    label: string;
+    status: 'all' | Appointment['status'];
+    icon: LucideIcon;
+    tint: string;
+  }[] = [
+    { label: 'All visits', status: 'all', icon: Calendar, tint: 'bg-indigo-50 text-indigo-600' },
+    { label: 'Confirmed', status: 'Confirmed', icon: CircleDot, tint: 'bg-indigo-50 text-indigo-600' },
+    { label: 'Completed', status: 'Completed', icon: CheckCircle2, tint: 'bg-emerald-50 text-emerald-600' },
+    { label: 'Cancelled', status: 'Cancelled', icon: XCircle, tint: 'bg-rose-50 text-rose-600' },
+  ];
 
   const filteredAppointments = appointments.filter((appt) => {
     const matchesSearch =
@@ -122,30 +157,53 @@ export default function VisitsPage() {
     startIndex,
     startIndex + itemsPerPage
   );
-
   return (
     <div className="p-6 lg:p-8 max-w-7xl mx-auto">
-      {/* Header */}
-      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h1 className="text-2xl lg:text-3xl font-semibold tracking-tight text-slate-900">
-            Appointments
-          </h1>
-          <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-500">
-            <MessageCircle size={14} className="text-emerald-600" />
-            Bookings confirmed through the WhatsApp assistant
-          </p>
-        </div>
-      </div>
-
       {error && (
-        <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+        <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
           {error}
         </div>
       )}
 
-      {/* Search & filter */}
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row">
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {statusCards.map((card) => {
+          const Icon = card.icon;
+          const count = card.status === 'all'
+            ? appointments.length
+            : appointments.filter((appointment) => appointment.status === card.status).length;
+          const isActive = statusFilter === card.status;
+
+          return (
+            <button
+              key={card.status}
+              type="button"
+              onClick={() => {
+                setStatusFilter(card.status);
+                setCurrentPage(1);
+              }}
+              aria-pressed={isActive}
+              className={`rounded-2xl border p-3 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md ${
+                isActive
+                  ? 'border-indigo-300 bg-indigo-50/70 ring-4 ring-indigo-500/5'
+                  : 'border-slate-200/80 bg-white hover:border-indigo-200'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${card.tint}`}>
+                  <Icon size={17} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-slate-500">{card.label}</p>
+                  <p className="text-xl font-semibold tracking-tight text-slate-900">{count}</p>
+                </div>
+                {isActive && <span className="h-2 w-2 shrink-0 rounded-full bg-indigo-500" aria-hidden="true" />}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search
             className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
@@ -159,23 +217,37 @@ export default function VisitsPage() {
               setSearchTerm(e.target.value);
               setCurrentPage(1);
             }}
-            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-700 placeholder:text-slate-400 shadow-sm transition focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-700 placeholder:text-slate-400 transition focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/10"
+            aria-label="Search appointments by patient name or phone"
           />
         </div>
-        <select
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value);
-            setCurrentPage(1);
-          }}
-          className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 shadow-sm focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10"
-        >
-          <option value="all">All Status</option>
-          <option value="Confirmed">Confirmed</option>
-          <option value="Completed">Completed</option>
-          <option value="Cancelled">Cancelled</option>
-        </select>
+        <div className="flex items-center justify-between gap-3 px-1 sm:justify-end">
+          <p className="text-sm text-slate-500">
+            <span className="font-semibold text-slate-800">{filteredAppointments.length}</span>{' '}
+            {filteredAppointments.length === 1 ? 'visit' : 'visits'} found
+          </p>
+          {(searchTerm || statusFilter !== 'all') && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchTerm('');
+                setStatusFilter('all');
+                setCurrentPage(1);
+              }}
+              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-sm font-medium text-indigo-600 transition hover:bg-indigo-50"
+            >
+              <X size={15} />
+              Clear
+            </button>
+          )}
+        </div>
       </div>
+
+      {statusError && (
+        <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          {statusError}
+        </div>
+      )}
 
       {isLoading ? (
         <div className="flex items-center justify-center gap-2 rounded-2xl bg-white py-16 text-slate-500 ring-1 ring-slate-200/70">
@@ -187,12 +259,12 @@ export default function VisitsPage() {
           {paginatedAppointments.map((appt) => (
             <div
               key={appt._id}
-              className="rounded-2xl bg-white p-5 ring-1 ring-slate-200/70 shadow-sm transition hover:shadow-md"
+              className="group rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-lg"
             >
-              <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 {/* Left: patient info */}
-                <div className="flex items-start gap-4">
-                  <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-indigo-50 text-sm font-semibold text-indigo-600 ring-1 ring-indigo-600/10">
+                <div className="flex min-w-0 items-start gap-3">
+                  <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-50 to-sky-100 text-sm font-semibold text-indigo-700 ring-1 ring-indigo-600/10">
                     {initials(appt.patientName)}
                   </div>
                   <div className="min-w-0">
@@ -219,21 +291,15 @@ export default function VisitsPage() {
                         <Stethoscope size={12} /> {appt.department}
                       </span>
                     </div>
-                    <p className="mt-1 text-sm text-slate-500">
-                      {appt.assignedDoctor ? (
-                        <>
-                          Assigned to{' '}
-                          <span className="font-medium text-slate-700">
-                            {appt.assignedDoctor}
-                          </span>
-                        </>
-                      ) : (
-                        <span className="font-medium text-amber-600">
-                          Doctor not yet assigned
+                    {appt.assignedDoctor && (
+                      <p className="mt-1 text-sm text-slate-500">
+                        Assigned to{' '}
+                        <span className="font-medium text-slate-700">
+                          {appt.assignedDoctor}
                         </span>
-                      )}
-                    </p>
-                    <p className="mt-2 max-w-md text-sm text-slate-600">
+                      </p>
+                    )}
+                    <p className={`${appt.assignedDoctor ? 'mt-2' : 'mt-1'} max-w-md text-sm text-slate-600`}>
                       <span className="text-slate-400">Reason for visit:</span>{' '}
                       {appt.symptoms}
                     </p>
@@ -241,49 +307,44 @@ export default function VisitsPage() {
                 </div>
 
                 {/* Right: meta + status */}
-                <div className="flex flex-wrap items-center gap-3 md:flex-col md:items-end">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <div className="flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600 ring-1 ring-slate-200/70">
+                <div className="flex flex-col items-start gap-2 md:items-end">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200/70">
                       <Calendar size={13} className="text-slate-400" />
                       {appt.preferredDate}
                     </div>
-                    <div className="flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600 ring-1 ring-slate-200/70">
+                    <div className="flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200/70">
                       <Clock size={13} className="text-slate-400" />
                       {appt.preferredTime}
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div
-                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${statusStyle(
-                        appt.status
-                      )}`}
-                    >
-                      {statusIcon(appt.status)}
-                      <select
-                        value={appt.status}
-                        onChange={(e) =>
-                          updateStatus(
-                            appt._id,
-                            e.target.value as Appointment['status']
-                          )
-                        }
-                        className="cursor-pointer border-0 bg-transparent p-0 text-xs font-medium focus:outline-none focus:ring-0"
-                        aria-label="Update appointment status"
-                      >
-                        <option value="Confirmed">Confirmed</option>
-                        <option value="Completed">Completed</option>
-                        <option value="Cancelled">Cancelled</option>
-                      </select>
-                    </div>
-                    {appt.hasInsurance === 'Yes' ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 ring-1 ring-emerald-600/20">
-                        <ShieldCheck size={12} /> Insured
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600 ring-1 ring-slate-500/20">
-                        <ShieldOff size={12} /> No insurance
-                      </span>
-                    )}
+                  <div className="flex flex-wrap items-center gap-1.5 md:justify-end">
+                    {statusActions.map((action) => {
+                      const isActive = appt.status === action.status;
+                      const isUpdating = updatingId === appt._id && isActive;
+
+                      return (
+                        <button
+                          key={action.status}
+                          type="button"
+                          onClick={() => void updateStatus(appt._id, action.status)}
+                          disabled={isActive || updatingId !== null}
+                          aria-pressed={isActive}
+                          aria-label={`${action.label} appointment for ${appt.patientName}`}
+                          className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold transition duration-150 disabled:cursor-not-allowed disabled:opacity-70 ${statusButtonStyle(
+                            action.status,
+                            isActive
+                          )}`}
+                        >
+                          {isUpdating ? (
+                            <Loader2 size={12} className="animate-spin" />
+                          ) : (
+                            statusIcon(action.status)
+                          )}
+                          {isUpdating ? 'Updating' : action.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </div>

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { LayoutDashboard, Loader2, UserRound } from 'lucide-react';
+import { LayoutDashboard, Loader2 } from 'lucide-react';
 import Sidebar from '@/components/Sidebar';
 import SignOutButton from '@/components/SignOutButton';
 import { AuthContext, type SessionUser } from '@/components/AuthContext';
@@ -196,19 +196,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 }`}
               >
                 <LayoutDashboard className="h-4 w-4" />
-                Clinic dashboard
-              </Link>
-              <Link
-                href="/receptionist"
-                aria-current={pathname === '/receptionist' ? 'page' : undefined}
-                className={`inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition ${
-                  pathname === '/receptionist'
-                    ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-600/10'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-              >
-                <UserRound className="h-4 w-4" />
-                Receptionist dashboard
+                Doctor&apos;s dashboard
               </Link>
               <SignOutButton />
             </nav>

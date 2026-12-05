@@ -280,12 +280,14 @@ export default function PatientManagementPage() {
 
   const filteredPatients = patients.filter(p => {
     const q = searchQuery.toLowerCase();
-    const numberQuery = patientNumberQuery;
+    const identifierQuery = patientNumberQuery.trim().toLowerCase();
+    const numberQuery = identifierQuery.replace(/\D/g, '');
     const matchesStatus = statusFilter === 'all' || p.status === statusFilter;
     const matchesCategory = activeCategory === 'All' || p.category === activeCategory;
     const matchesSearch = p.name.toLowerCase().includes(q) || p.service.toLowerCase().includes(q) || p.category.toLowerCase().includes(q);
-    const matchesPatientNumber = !numberQuery || [p.phoneNumber, p.patientCode]
-      .some(value => value.replace(/\D/g, '').includes(numberQuery));
+    const matchesPatientNumber = !identifierQuery ||
+      p.patientCode.toLowerCase().includes(identifierQuery) ||
+      (numberQuery.length > 0 && p.phoneNumber.replace(/\D/g, '').includes(numberQuery));
     return matchesStatus && matchesCategory && matchesSearch && matchesPatientNumber;
   });
 
@@ -576,12 +578,10 @@ export default function PatientManagementPage() {
             </div>
             <input
               type="text"
-              inputMode="numeric"
-              pattern="[0-9]*"
               aria-label="Filter by phone number or patient code"
               placeholder="Phone / patient code"
               value={patientNumberQuery}
-              onChange={e => setPatientNumberQuery(e.target.value.replace(/\D/g, ''))}
+              onChange={e => setPatientNumberQuery(e.target.value)}
               className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 placeholder:text-slate-400 shadow-sm focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10 sm:w-44 md:w-52"
             />
             <div className="relative w-full sm:w-auto">

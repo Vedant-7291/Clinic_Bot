@@ -106,6 +106,8 @@ export default function InventoryPage() {
   const [statusFilter, setStatusFilter] = useState('All');
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [itemToDelete, setItemToDelete] = useState<InventoryItem | null>(null);
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>(inventoryData);
   const [newItem, setNewItem] = useState<Partial<InventoryItem>>({
     name: '', category: 'Medications', description: '', sku: '', quantity: 0,
@@ -140,33 +142,63 @@ export default function InventoryPage() {
     setCurrentPage(1);
   };
 
-  const handleAddItem = () => {
+  const handleSaveItem = () => {
     if (!newItem.name || !newItem.category || !newItem.supplier || !newItem.location) {
       alert('Please fill in all required fields (Name, Category, Supplier, Location)');
       return;
     }
-    const sku = newItem.sku || generateSKU(newItem.category || 'General');
-    const quantity = newItem.quantity || 0;
-    const minStock = newItem.minStock || 10;
+    const now = new Date().toISOString();
+    const sku = newItem.sku || generateSKU(newItem.category);
+    const quantity = newItem.quantity ?? 0;
+    const minStock = newItem.minStock ?? 10;
     const expiryDate = newItem.expiryDate || undefined;
-    const item: InventoryItem = {
-      id: Date.now().toString(),
-      name: newItem.name, category: newItem.category || 'Medications',
-      description: newItem.description || '', sku, quantity,
-      unit: newItem.unit || 'Units', minStock, maxStock: newItem.maxStock || 50,
-      costPrice: newItem.costPrice || 0, sellingPrice: newItem.sellingPrice || 0,
-      location: newItem.location, supplier: newItem.supplier, expiryDate,
+    const itemDetails = {
+      name: newItem.name,
+      category: newItem.category,
+      description: newItem.description || '',
+      sku,
+      quantity,
+      unit: newItem.unit || 'Units',
+      minStock,
+      maxStock: newItem.maxStock ?? 50,
+      costPrice: newItem.costPrice ?? 0,
+      sellingPrice: newItem.sellingPrice ?? 0,
+      location: newItem.location,
+      supplier: newItem.supplier,
+      expiryDate,
       status: determineStatus(quantity, minStock, expiryDate),
-      lastUpdated: new Date().toISOString(), createdAt: new Date().toISOString(),
+      lastUpdated: now,
     };
-    setInventoryItems([item, ...inventoryItems]);
+    if (editingItemId) {
+      setInventoryItems(items => items.map(item =>
+        item.id === editingItemId ? { ...item, ...itemDetails } : item
+      ));
+      setCurrentPage(1);
+    } else {
+      const item: InventoryItem = {
+        id: Date.now().toString(),
+        ...itemDetails,
+        createdAt: now,
+      };
+      setInventoryItems(items => [item, ...items]);
+      setCurrentPage(1);
+    }
     setIsAddModalOpen(false);
+    setEditingItemId(null);
     setNewItem({ name: '', category: 'Medications', description: '', sku: '', quantity: 0, unit: 'Units', minStock: 10, maxStock: 50, costPrice: 0, sellingPrice: 0, location: '', supplier: '', expiryDate: '', status: 'In Stock' });
-    setCurrentPage(1);
   };
 
-  const handleDeleteItem = (id: string) => {
-    if (confirm('Are you sure you want to delete this item?')) setInventoryItems(inventoryItems.filter(i => i.id !== id));
+  const handleEditItem = (item: InventoryItem) => {
+    setEditingItemId(item.id);
+    setNewItem({ ...item, expiryDate: item.expiryDate || '' });
+    setIsAddModalOpen(true);
+  };
+
+  const confirmDeleteItem = () => {
+    if (!itemToDelete) return;
+    setInventoryItems(items => items.filter(item => item.id !== itemToDelete.id));
+    setItemToDelete(null);
+    setCurrentPage(1);
   };
 
   const kpis = [
@@ -184,7 +216,11 @@ export default function InventoryPage() {
           <h1 className="text-2xl lg:text-3xl font-semibold tracking-tight text-slate-900">Inventory Management</h1>
           <p className="text-slate-500 text-sm mt-1">Track and manage all medical supplies, medications, and equipment</p>
         </div>
-        <button onClick={() => setIsAddModalOpen(true)}
+        <button onClick={() => {
+          setEditingItemId(null);
+          setNewItem({ name: '', category: 'Medications', description: '', sku: '', quantity: 0, unit: 'Units', minStock: 10, maxStock: 50, costPrice: 0, sellingPrice: 0, location: '', supplier: '', expiryDate: '', status: 'In Stock' });
+          setIsAddModalOpen(true);
+        }}
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
           <Plus size={18} /> Add Item
         </button>
@@ -322,8 +358,9 @@ export default function InventoryPage() {
                 <div className="flex items-center gap-1">
                   <button onClick={() => setSelectedItem(item)}
                     className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700" title="View"><Eye size={15} /></button>
-                  <button className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700" title="Edit"><Edit size={15} /></button>
-                  <button onClick={() => handleDeleteItem(item.id)}
+                  <button onClick={() => handleEditItem(item)} aria-label={`Edit ${item.name}`}
+                    className="rounded-lg p-1.5 text-slate-400 transition hover:bg-indigo-50 hover:text-indigo-600" title="Edit"><Edit size={15} /></button>
+                  <button onClick={() => setItemToDelete(item)} aria-label={`Delete ${item.name}`}
                     className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600" title="Delete"><Trash2 size={15} /></button>
                 </div>
               </div>
@@ -373,8 +410,10 @@ export default function InventoryPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/30 p-4 backdrop-blur-sm">
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white/95 px-6 py-4 backdrop-blur">
-              <h2 className="text-lg font-semibold text-slate-900">Add New Inventory Item</h2>
-              <button onClick={() => setIsAddModalOpen(false)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600"><X size={18} /></button>
+              <h2 className="text-lg font-semibold text-slate-900">
+                {editingItemId ? 'Edit Inventory Item' : 'Add New Inventory Item'}
+              </h2>
+              <button onClick={() => { setIsAddModalOpen(false); setEditingItemId(null); }} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600"><X size={18} /></button>
             </div>
             <div className="space-y-4 p-6">
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -398,16 +437,36 @@ export default function InventoryPage() {
               </div>
               <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
                 {[
-                  { label: 'Quantity *', value: newItem.quantity === 0 ? '' : newItem.quantity, onChange: (v: number) => setNewItem({ ...newItem, quantity: v, status: determineStatus(v, newItem.minStock || 10, newItem.expiryDate) }) },
-                  { label: 'Unit', value: newItem.unit || 'Units', onChange: (_: number) => {} },
-                  { label: 'Min Stock', value: newItem.minStock === 0 ? '' : newItem.minStock, onChange: (v: number) => setNewItem({ ...newItem, minStock: v }) },
-                  { label: 'Max Stock', value: newItem.maxStock === 0 ? '' : newItem.maxStock, onChange: (v: number) => setNewItem({ ...newItem, maxStock: v }) },
+                  {
+                    label: 'Quantity *',
+                    value: newItem.quantity ?? '',
+                    numeric: true,
+                    onChange: (value: string) => setNewItem(current => ({ ...current, quantity: Number(value) || 0 })),
+                  },
+                  {
+                    label: 'Unit',
+                    value: newItem.unit || 'Units',
+                    numeric: false,
+                    onChange: (value: string) => setNewItem(current => ({ ...current, unit: value })),
+                  },
+                  {
+                    label: 'Min Stock',
+                    value: newItem.minStock ?? '',
+                    numeric: true,
+                    onChange: (value: string) => setNewItem(current => ({ ...current, minStock: Number(value) || 0 })),
+                  },
+                  {
+                    label: 'Max Stock',
+                    value: newItem.maxStock ?? '',
+                    numeric: true,
+                    onChange: (value: string) => setNewItem(current => ({ ...current, maxStock: Number(value) || 0 })),
+                  },
                 ].map(f => (
                   <div key={f.label}>
                     <label className="mb-1 block text-sm font-medium text-slate-700">{f.label}</label>
-                    <input type={f.label === 'Unit' ? 'text' : 'number'} value={f.value as string | number}
-                      onChange={e => f.onChange(e.target.value === '' ? 0 : Number(e.target.value))}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" min={f.label !== 'Unit' ? 0 : undefined} />
+                    <input type={f.numeric ? 'number' : 'text'} value={f.value}
+                      onChange={e => f.onChange(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" min={f.numeric ? 0 : undefined} />
                   </div>
                 ))}
               </div>
@@ -441,15 +500,63 @@ export default function InventoryPage() {
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/10" />
               </div>
               <div className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">
-                <span className="font-medium text-slate-700">Auto-generated SKU:</span> {newItem.sku || generateSKU(newItem.category || 'Medications')}
+                <span className="font-medium text-slate-700">{editingItemId ? 'Item SKU:' : 'Auto-generated SKU:'}</span>{' '}
+                {newItem.sku || generateSKU(newItem.category || 'Medications')}
               </div>
             </div>
             <div className="sticky bottom-0 flex gap-3 border-t border-slate-100 bg-white/95 px-6 py-4 backdrop-blur">
-              <button onClick={() => setIsAddModalOpen(false)}
+              <button onClick={() => { setIsAddModalOpen(false); setEditingItemId(null); }}
                 className="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">Cancel</button>
-              <button onClick={handleAddItem}
+              <button onClick={handleSaveItem}
                 className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700">
-                <Plus size={17} /> Add Item
+                {editingItemId ? <CheckCircle size={17} /> : <Plus size={17} />}
+                {editingItemId ? 'Save Changes' : 'Add Item'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {itemToDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/30 p-4 backdrop-blur-sm"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget) setItemToDelete(null);
+          }}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-inventory-item-title"
+            aria-describedby="delete-inventory-item-description"
+            className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl"
+          >
+            <div className="p-6">
+              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-full bg-rose-50 text-rose-600 ring-1 ring-rose-600/10">
+                <Trash2 size={18} />
+              </div>
+              <h2 id="delete-inventory-item-title" className="text-lg font-semibold text-slate-900">
+                Delete inventory item?
+              </h2>
+              <p id="delete-inventory-item-description" className="mt-1.5 text-sm text-slate-600">
+                Are you sure you want to delete{' '}
+                <span className="font-semibold text-slate-900">{itemToDelete.name}</span>? This action cannot be undone.
+              </p>
+            </div>
+            <div className="flex flex-col-reverse gap-3 border-t border-slate-100 bg-slate-50 px-6 py-4 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => setItemToDelete(null)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmDeleteItem}
+                className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-700"
+              >
+                Delete item
               </button>
             </div>
           </div>

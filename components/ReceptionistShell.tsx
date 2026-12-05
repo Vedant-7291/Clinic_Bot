@@ -80,7 +80,7 @@ export default function ReceptionistShell({ children }: { children: React.ReactN
                   className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
                 >
                   <LayoutDashboard className="h-4 w-4" />
-                  Clinic dashboard
+                  Doctor&apos;s dashboard
                 </Link>
               )}
               <Link
